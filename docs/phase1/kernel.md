@@ -1,0 +1,53 @@
+# Phase 1: kernel base
+
+## Choice: LineageOS android_kernel_sony_msm8x60, branch lineage-18.1
+
+- Linux 3.4.113 with board files (no device tree), for Sony's MSM8960/MSM8260A "blue"
+  phones (Xperia T/TX/V). Last commit 2020-12-21.
+- Has the Adreno A2xx part of kgsl (`drivers/gpu/msm/adreno_a2xx.c`), which the Classic's
+  Adreno 225 needs.
+- Already carries the backports Android 10/11 need: binder from android-4.19-q, `memfd_create`
+  with `F_SEAL_FUTURE_WRITE`, `getrandom`, seccomp TSYNC (per the research below; to be
+  confirmed when Android boots).
+- Its LineageOS 18.1 device tree (`android_device_sony_blue-common`) uses the
+  `hardware/qcom-caf/msm8960` HALs we already have.
+- Local clone (shallow, for now): `projects/android_kernel_blackberry_msm8960` in the
+  workspace. A fork with full history will be published when there are Classic changes.
+
+## Rejected: our MSM8974 Lumia tree
+
+`lumia-msm8974/android_kernel_nokia_msm8974` (3.4.113, lineage-18.1-martini) still has the
+MSM8960 board files, but `msm8960_defconfig` no longer builds: 197 errors at first, 23 after
+turning on `CONFIG_OF` and leaving out audio, video and charger drivers. What is left is the
+MSM8960 base itself, rewritten or removed for MSM8974: `mach/ion.h`, `msm_sps.h`, RPM v1 sleep
+ops, `setup_sched_clock`, memory topology. It also lacks A2xx kgsl. Porting all of it back
+would cost more than starting from a kernel built for MSM8960 phones.
+
+## Other MSM8960 devices (research, 2026-12-06)
+
+| Device | SoC / GPU | Wi-Fi | Furthest LineageOS |
+|---|---|---|---|
+| Galaxy S III US (d2) | MSM8960 / A225, 2 GB | Broadcom BCM4334 | 14.1 official; kernel has a 15.0 branch |
+| Xperia T/TX/V (blue) | MSM8260A / MSM8960, A225 | Qualcomm WCN3660 | 15.1 official, 17.1 unofficial, 18.1 branches |
+| Xperia SP (huashan) | MSM8960T / A320 | Qualcomm | 15.1 official, 18.1 beta on XDA |
+| RAZR HD/M | MSM8960 / A225 | WCN3660 | cm-14.1 branches |
+| HTC One XL / One S | MSM8960 / MSM8260A, A225 | Qualcomm | cm-14.1 branches |
+
+The Galaxy S III is the closest hardware match (BCM4334, 2 GB): a reference for Wi-Fi and for
+Adreno 225 blobs (TheMuppets, from Verizon SCH-I535 KitKat firmware). Sony blue's 18.1 tree
+uses the Xperia Z KitKat Adreno blobs and needs no graphics shim, only build flags
+(`TARGET_USES_64_BIT_BINDER`, `TARGET_HAS_MEMFD_BACKPORT`, `TARGET_USES_C2D_COMPOSITION`,
+and others listed in its BoardConfig).
+
+Mainline Linux (2026): upstream device trees exist for MSM8960 CDP, Galaxy Express and
+Xperia SP, with eMMC, SD, USB, keys and regulators working, but no display or GPU on any
+MSM8960 phone yet. `brcmfmac` supports the BCM4334 over SDIO. Not a base for Android 11
+here, but a reference.
+
+BB10 hardware: no public kernel or board files for any MSM8960 BlackBerry. Related public
+work found: the Passport (MSM8974) Android effort (BBAndroids), PlayBook Linux booted
+from the QNX loader (bb10root/playbook-linux), a Q10 AMOLED panel driver written on a rooted
+Q10 (jarocks/samsung-ams309pw). Read-only references for now.
+
+Sources: LineageOS wiki data and kernel repositories on GitHub, TheMuppets vendor repos,
+the upstream kernel tree and mailing lists; links in the journal entry of 2026-12-06.

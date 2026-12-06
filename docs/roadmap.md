@@ -50,6 +50,8 @@ eMMC driver disabled in the kernel.
       jump still to do
 - [ ] Watchdogs left running by BB10 (including the TrustZone one) handled
 - [ ] Kernel 3.4 for MSM8960 with a Classic board file; simplefb on the screen BB10 left on
+      (base chosen: LineageOS android_kernel_sony_msm8x60 lineage-18.1,
+      [phase1/kernel.md](phase1/kernel.md))
 - [ ] USB gadget: serial console or adb shell from the initramfs
 
 **Exit test:** the phone shows the kernel log on screen and gives a shell over USB, then

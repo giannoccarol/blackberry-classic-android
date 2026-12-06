@@ -205,9 +205,27 @@ table, the root package files and the `deckard` installer package (read-only, ab
   related to the proxy), and right after the real reboot the first SSH login was refused
   until `blackberry-connect` was run again.
 
+## Phase 1 started
+
+- Loader probes: own code runs from a root-started devuser process, physical RAM is
+  readable, an interrupt handler of ours runs in SVC mode ([phase1/loader.md](../phase1/loader.md)).
+- Kernel base: the Lumia MSM8974 tree no longer builds for MSM8960 (missing base code);
+  chosen LineageOS `android_kernel_sony_msm8x60` lineage-18.1 instead
+  ([phase1/kernel.md](../phase1/kernel.md)).
+- Research links (MSM8960 devices and kernels):
+  - https://github.com/LineageOS/android_kernel_sony_msm8x60 (lineage-18.1; binder
+    11839c35, memfd 504ee1e0, getrandom 90aafee5)
+  - https://github.com/LineageOS/android_kernel_samsung_d2
+  - https://github.com/LineageOS/android_device_sony_blue-common/tree/lineage-18.1
+  - https://github.com/TheMuppets/proprietary_vendor_samsung/commit/714323b48cc7df0aa82c29edbbccbd0741319c75
+  - https://github.com/torvalds/linux/tree/master/arch/arm/boot/dts/qcom
+  - https://github.com/BBAndroids, https://github.com/bb10root/playbook-linux,
+    https://github.com/jarocks/samsung-ams309pw
+
 ## Next
 
-- Decide what the hook does: wait for root, then start the loader, with the escape key.
+- Build the Sony kernel, then a minimal Classic board file (simplefb, initramfs).
+- Hook action: wait for root, start the loader, escape key.
 - Last 8 pin IDs.
 - Last 8 pin IDs: follow the sensor config structure, or read the pins' state on the phone.
 - Test a hook package that only writes to the log.
