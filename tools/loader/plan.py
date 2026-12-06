@@ -13,8 +13,9 @@ Memory plan (physical addresses; RAM map in docs/hardware/ram-map.md):
     0x82000000  zImage, copied there and started there
     0x83000000  initramfs (up to the end of the first RAM bank, 0x86400000)
     0x8f000000  framebuffer for simplefb (removed from Linux RAM by the board file)
-    0xbfff6f00  progress word that survives a reset (in BB10's preserved memory, which
-                Linux is not given); optional
+    0xbfe00000  progress word, meant to survive a warm reset: in BB10's preserved memory
+                (not given to Linux), inside a 1984 KiB block BB10 leaves zero
+                (0xbfd06000-0xbfef6000, tools/loader/pmemscan.py); optional
 
 Linux gets the RAM QNX used (boot image, QNX RAM), minus the carve-outs that stay in use
 (modem, audio DSP, TrustZone, modem file system cache, reset info and preserved memory)
@@ -39,7 +40,7 @@ KERNEL_RANGE = (0x80208000, 0x81400000)
 ZIMAGE_PA = 0x82000000
 INITRD_PA = 0x83000000
 FB_PA, FB_SIZE = 0x8F000000, 0x206000
-CRUMB_PA = 0xBFFF6F00
+CRUMB_PA = 0xBFE00000
 GICD_PA, GICC_PA = 0x02000000, 0x02002000
 CLOCK_IRQ = 18          # QNX's clock interrupt, core 0 only
 PARK_IRQ = 47           # PM8018_SEC_IRQ_106: free on the Classic

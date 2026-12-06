@@ -274,9 +274,15 @@ table, the root package files and the `deckard` installer package (read-only, ab
   (dry run by default), `crumbs.py`; 21 tests pass on the PC. No ARM emulator here (QEMU
   is not installed), so the assembly is checked by tests on its build output only.
 
+## Loader dry run
+
+- `loader.py` without `--go` on the phone: contiguous buffers, the executable second
+  mapping and every read-back work; same physical addresses on two runs. QNX untouched.
+- The progress word's first address held BB10 data; moved to 0xbfe00000 after a scan of
+  the preserved memory (`pmemscan.py`).
+
 ## Next
 
-- Loader dry run on the phone, then the progress word's address read from BB10.
 - Initramfs with a shell and the USB gadget; then the first `--go`, which also tests the
   display path and tells whether the AP watchdog bites.
 - Hook action: wait for root, start the loader, escape key.

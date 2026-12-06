@@ -1,0 +1,44 @@
+# tools/loader on a Classic SQC100-1, OS 10.3.3.3216, 2026-12-06 (about 17:45 GMT)
+# zImage: classic branch 900c0e42 (4883184 bytes); initramfs: 2 MiB of random bytes (dry run only)
+
+## loader.py dry run (second run, progress word at 0xbfe00000; the first run gave the same addresses)
+work area   0x86404000-0x8640a000 (table, parameters, ATAGS, code); code mapped at 0x11509000
+zImage      4883184 bytes, buffer 0x9f600000 -> 0x82000000
+initramfs   2097152 bytes, buffer 0x9fb00000 -> 0x83000000
+ATAGS       244 bytes -> 0x80200100
+Linux RAM   0x80200000+0x6200000, 0x8ec00000+0xb00000, 0x8f800000+0x300000, 0x8fe00000+0x2f3f6000, 0xc0000000+0x3ffff000
+cmdline     console=tty0 classicfb=0x8f000000,720x720,2944,a8r8g8b8,mdp maxcpus=1 loglevel=8 ignore_loglevel rdinit=/init
+entries     core 0 0x11509040 (GIC 18), core 1 0x11509380 (GIC 47)
+dry run: nothing attached, QNX untouched
+exit 0
+
+## crumbs.py at the first progress word address, 0xbfff6f00: BB10 keeps data there
+0xbfff6f00: 0x90802020  not a loader progress word
+next words: 0x2000000 0x4000040 0x80000014 0x40002 0x6022000 0x14500800 0xe20
+
+## pmemscan.py: preserved memory, 64 KiB blocks
+0xbf1f6000-0xbf576000   3584 KiB data
+0xbf576000-0xbf596000    128 KiB zero
+0xbf596000-0xbf686000    960 KiB data
+0xbf686000-0xbf696000     64 KiB zero
+0xbf696000-0xbf6b6000    128 KiB data
+0xbf6b6000-0xbf6c6000     64 KiB zero
+0xbf6c6000-0xbf716000    320 KiB data
+0xbf716000-0xbf726000     64 KiB zero
+0xbf726000-0xbf736000     64 KiB data
+0xbf736000-0xbf746000     64 KiB zero
+0xbf746000-0xbf786000    256 KiB data
+0xbf786000-0xbf7a6000    128 KiB zero
+0xbf7a6000-0xbf7b6000     64 KiB data
+0xbf7b6000-0xbf7c6000     64 KiB zero
+0xbf7c6000-0xbf806000    256 KiB data
+0xbf806000-0xbf816000     64 KiB zero
+0xbf816000-0xbf926000   1088 KiB data
+0xbf926000-0xbf936000     64 KiB zero
+0xbf936000-0xbfd06000   3904 KiB data
+0xbfd06000-0xbfef6000   1984 KiB zero
+0xbfef6000-0xc0000000   1064 KiB data
+
+## crumbs.py at the new address
+0xbfe00000: 0x0  not a loader progress word
+next words: 0x0 0x0 0x0 0x0 0x0 0x0 0x0

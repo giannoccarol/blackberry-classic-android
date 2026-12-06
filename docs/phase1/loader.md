@@ -86,7 +86,7 @@ the handler was attached, before the interrupt was pointed at core 1: an old edg
 on the unused line, delivered as soon as QNX enabled it. So the parking handler must check
 the core number (MPIDR) and return at once on core 0. QNX ran on normally after both runs.
 
-## The loader (tools/loader, written 2026-12-06, not run yet)
+## The loader (tools/loader, 2026-12-06: dry run done on the phone, never started)
 
 | File | What it is |
 |---|---|
@@ -95,6 +95,7 @@ the core number (MPIDR) and return at once on core 0. QNX ran on normally after 
 | `plan.py` | memory plan, ATAGS, Linux RAM banks, page table, parameter block (Python 3.2) |
 | `loader.py` | runs on the phone; dry run by default, `--go` to really start Linux |
 | `crumbs.py` | after a reset, reads how far the last run got |
+| `pmemscan.py` | which parts of BB10's preserved memory hold data (read-only) |
 | `test_plan.py`, `test_loader.py` | 21 tests on the PC (offsets against the assembly, banks against the carve-outs, overlaps, a full build step with fake allocations) |
 
 ### Memory
@@ -106,7 +107,7 @@ the core number (MPIDR) and return at once on core 0. QNX ran on normally after 
 | 0x82000000 | zImage, copied there and started there |
 | 0x83000000 | initramfs, up to 0x86400000 |
 | 0x8f000000 | simplefb framebuffer (the board file removes it from Linux RAM) |
-| 0xbfff6f00 | progress word, in BB10's preserved memory; optional |
+| 0xbfe00000 | progress word, in a 1984 KiB block of BB10's preserved memory that BB10 leaves zero; optional |
 | QNX gives it | work area: page table, parameters, ATAGS, takeover code |
 
 Linux RAM (ATAG_MEM): 0x80200000-0x86400000, 0x8ec00000-0x8f700000, 0x8f800000-0x8fb00000,
@@ -154,14 +155,28 @@ caches to turn on.
   as by a power loss (QNX6 file systems are built to survive that).
 - The AP watchdog, if enabled, resets the phone some seconds after QNX stops: a way back
   to BB10, but Linux will have to deal with it.
-- Not checked on the phone: whether QNX accepts the executable second mapping of
-  physical memory, and the cache set/way operations' behaviour from the non-secure side
-  (an invalidate may write back on this core).
+- Not checked on the phone: the cache set/way operations' behaviour from the non-secure
+  side (an invalidate may write back on this core), and whether the progress word's block
+  survives a reset untouched.
+
+### Dry run on the phone (2026-12-06)
+
+Raw output in
+[results/loader-dryrun-sqc100-1-10.3.3.3216.txt](../../results/loader-dryrun-sqc100-1-10.3.3.3216.txt).
+With the classic kernel's zImage (4.8 MB) and 2 MiB of random bytes as initramfs:
+
+- QNX gave contiguous memory for everything, and the same addresses on both runs: work
+  area 0x86404000 (just above Linux's first bank, so no hole was needed), zImage buffer
+  0x9f600000, initramfs buffer 0x9fb00000. No buffer landed on a destination.
+- QNX accepts the second, executable mapping of physical memory at an address congruent
+  to its physical one (0x11509000), and the code reads back through it.
+- Everything written read back the same; QNX ran on untouched.
+- The first progress word address (0xbfff6f00) held BB10 data. `pmemscan.py` shows BB10's
+  preserved memory is mostly in use; the word moved to 0xbfe00000, inside the largest
+  block BB10 leaves zero.
 
 ## Still to solve
 
-- A dry run of `loader.py` on the phone (allocations and mappings only), then a read of
-  what BB10 keeps at the progress word's address.
 - An initramfs with a shell and the USB gadget.
 - The second core for Linux: it waits in our loop; the kernel needs a way to release it.
 - The display: the panel runs in DSI command mode and BB10 switches MDP's clocks off while

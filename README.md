@@ -69,11 +69,11 @@ Measured on a Classic SQC100-1 (board rev 11) with OS 10.3.3.3216.
 - Second core: QNX sends every device interrupt to core 0, but an unused interrupt pointed
   at core 1 runs our handler there; so both cores can be stopped. The Krait power and
   watchdog registers are hidden from QNX by TrustZone.
-- The loader is written and tested on the PC (not on the phone yet): it stops QNX on
-  both cores from two interrupt handlers, parks core 1, copies kernel, initramfs and
-  ATAGS into place and jumps. [docs/phase1/loader.md](docs/phase1/loader.md)
-- Next: a dry run of the loader on the phone, an initramfs with a USB shell, the first
-  real start.
+- The loader is written and tested on the PC, and its dry run works on the phone
+  (allocations, mappings, plan; QNX untouched): it stops QNX on both cores from two
+  interrupt handlers, parks core 1, copies kernel, initramfs and ATAGS into place and
+  jumps. Never started yet. [docs/phase1/loader.md](docs/phase1/loader.md)
+- Next: an initramfs with a USB shell, then the first real start.
 
 ## Phases
 
