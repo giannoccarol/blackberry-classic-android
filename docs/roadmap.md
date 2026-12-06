@@ -25,8 +25,9 @@ Nothing on the phone changes, apart from script files copied to `/accounts/devus
 - [x] How the root package starts at boot ([bb10-boot.md](bb10-boot.md)): system data
       packages mounted over `/base` by the activator
 - [x] Hook point found: `carriermgr` runs `/base/bin/nvutil` if present, and it is absent
-- [ ] rcfs writer on the PC, checked against `sys.data.getroot`'s image
-- [ ] Runtime test: mount the test image by hand, run it as root, unmount
+- [x] rcfs writer on the PC, checked against `sys.data.getroot`'s image
+- [x] Runtime test: our image mounts; pathtrust refuses hand mounts but trusts the
+      activator's, so the package route should work
 - [ ] Persistent test: install the test package, reboot, check the log, remove it
 
 **Exit test:** backups verified, and `docs/hardware/` has a page per subsystem needed by

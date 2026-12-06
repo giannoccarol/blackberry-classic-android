@@ -68,10 +68,14 @@ packages offline, on the user file system opened from loader mode (`ubarutils.pa
 The activator reads the "registered apps catalog" (strings of `activator.pyc`), so the PPS
 entry is what makes the package mount at boot.
 
-rcfs images are not plain archives: header with zone ID and two SHA-256 hashes, superblock,
-inode table, names, data in LZO chunks, and a verifier list with a SHA-256 per file
-(`rcfs.pas`). bb10mt edits existing images and updates the verifier. Whether the rooted OS
-checks those hashes against a signature is **unknown**.
+rcfs images: `rimh` header, superblock, inode table, names, data (layout in
+`tools/rcfs/rcfs.py`). `sys.data.getroot`'s image has its header hashes at zero and no
+verifier file, and `rcfs_verify` in fs-rcfs.so is a 6-byte stub: the rooted OS does not
+check them (verified on the image, inferred for the driver). Two details the driver
+enforces, found while testing: each inode carries a 16-bit hash of its name (ELF hash
+folded to 16 bits, compared before the name on lookup), and the superblock ends with the
+compression buffer size (0x4000), without which mount fails with "unsupported compression
+buffer size".
 
 ## Risks
 
@@ -80,18 +84,31 @@ checks those hashes against a signature is **unknown**.
   or a reflash and a new root.
 - If `nvutil` hangs, boot stops in runlevel 1. The test script must only write one line.
 
-## Test plan
+## Test plan and results
 
-1. On the PC: an rcfs writer, checked by reading back `sys.data.getroot`'s image.
-2. On the phone, not persistent: mount the test image over `/base/bin` by hand, run
-   `/base/bin/nvutil` as root (does pathtrust allow it?), unmount. A reboot also undoes it.
-3. On the phone, persistent: copy `sys.data.getroot`'s PPS entry format exactly, install the
-   test package, reboot, look for its line in the log. Remove it the same way.
+1. **Done.** `tools/rcfs/rcfs.py` reads `sys.data.getroot`'s image (all name hashes match)
+   and builds images from a spec. The test image (`tools/hook/test.spec`) holds one file,
+   `nvutil`, that appends a line to `/accounts/devuser/hooktest.log` and exits.
+2. **Done, 2026-12-06.** On the phone, by hand, as root:
+   - `mount -T rcfs ...` fails ("Invalid argument"); the installer's form works:
+     `/base/bin/mount -r -t rcfs IMAGE DIR`, `/base/bin/umount -f DIR`.
+   - Our image mounts at `/base/hooktest` and lists correctly (`-rwxr-xr-x root nto 357
+     nvutil`). Running it as root: **"Operation not permitted"** (pathtrust).
+   - A copy of `sys.data.getroot`'s own image, mounted by hand the same way, is refused
+     too, while root runs `/base/bin/__root` from the activator's mount of that image.
+     So pathtrust trusts the activator's mount, not the file: a package mounted by the
+     activator at boot should be allowed to run (**inferred** from that precedent).
+   Everything was unmounted afterwards.
+3. On the phone, persistent: register a test package the way `sys.data.getroot` is
+   registered, reboot, look for its line in the log, remove it.
 
 ## Unknown
 
 - Whether the activator has finished mounting when `carriermgr` runs (it starts
   `activator.py` in the background).
-- Whether rcfs hashes are checked against a signature on this rooted OS.
-- Whether pathtrust lets root run a file from an rcfs mounted over `/base/bin`.
-- The exact PPS entry the activator needs (to be copied from `sys.data.getroot`'s).
+- `sys.data.getroot` is registered in `/var/pps/system@0.0.775/installer@88.88.755/`
+  (`registeredapps/applications`: `NAME.ID::ID,VERSION,,,GID,source::apk`, and
+  `appdetails/applications`: a JSON copy of the manifest). Whether the activator needs
+  anything else is unknown.
+- Whether a package we register ourselves gets activated, and then trusted, like
+  `sys.data.getroot` (step 3).

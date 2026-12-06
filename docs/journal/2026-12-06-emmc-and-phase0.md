@@ -151,8 +151,20 @@ table, the root package files and the `deckard` installer package (read-only, ab
   config structure, so the sensor and hall interrupts are probably there. `/base/lib` (103
   MB) was copied too for this search; none of the 8 IDs is in it.
 
+## Hook test, steps 1 and 2
+
+- The rcfs name hash was not a CRC: the lookup in fs-rcfs.so computes the ELF hash of the
+  name and folds it to 16 bits. It matched all six names of `sys.data.getroot`'s image.
+- First mount failures: `-T rcfs` gives "Invalid argument" (wrong option; the installer
+  uses `-r -t rcfs`), then "unsupported compression buffer size" until the superblock got
+  its last field, 0x4000.
+- Pathtrust: root cannot run files from an rcfs mounted by hand, ours or a copy of
+  `sys.data.getroot`'s, but can run them from the activator's mount. The package route
+  remains the way in.
+
 ## Next
 
+- Step 3: register a test package like `sys.data.getroot`, reboot, check the log.
 - Last 8 pin IDs: follow the sensor config structure, or read the pins' state on the phone.
 - Test a hook package that only writes to the log.
 - Check that crypto domain 0 files on user0 are plain sectors on uda0.
