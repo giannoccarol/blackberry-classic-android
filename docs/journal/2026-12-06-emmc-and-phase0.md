@@ -173,10 +173,21 @@ table, the root package files and the `deckard` installer package (read-only, ab
 - Still untested: whether root may run `nvutil` from the installer's mount, and whether
   the package is mounted at boot.
 
+## Hook test, step 3 (end)
+
+- Term49 cannot restore root: its group may not write installer jobs. `install.sh` runs at
+  boot as BlackBerry World's user; a reboot restores root.
+- After the first reboot `sys.data.hooktest` was registered but not mounted, and the
+  setuid-root helpers were refused. Uninstalled through the installer with `g_nto`; the
+  uninstall unmounted `/base/bin` too. After a second reboot root worked again and the test
+  files were deleted from the phone.
+- Development Mode turns off at every reboot; without it the phone shows up at a different
+  USB address (169.254.13.81 instead of 169.254.0.1).
+
 ## Next
 
-- Restore root with Term49, uninstall `sys.data.hooktest`.
-- Choose a hook that does not share a mount point with another package.
+- Find what starts `install.sh` at boot: it is the ROM's proven boot hook.
+- Last 8 pin IDs.
 - Last 8 pin IDs: follow the sensor config structure, or read the pins' state on the phone.
 - Test a hook package that only writes to the log.
 - Check that crypto domain 0 files on user0 are plain sectors on uda0.

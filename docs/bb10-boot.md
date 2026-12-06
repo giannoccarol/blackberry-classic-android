@@ -110,16 +110,33 @@ buffer size".
    - **It replaced `sys.data.getroot`'s mount on `/base/bin` instead of adding to it**:
      `nvutil` appeared, `__root` and `g_nto` disappeared, root was gone. Lesson: a package
      must not mount where another package mounts.
+   - After a reboot the package was still registered, but its `/apps` folder was gone and
+     nothing was mounted: `nvutil` did not run. **This ROM does not re-activate system data
+     packages at boot**, which is why it reinstalls the root package every time. On that
+     boot the setuid-root helpers (`__root`, `u_root`) were refused with "Operation not
+     permitted" while `g_nto` and `__apps` worked, probably because the half-registered
+     package disturbed the ROM's root sequence.
+   - Rollback through the installer, using `g_nto` (the `nto` group may write jobs):
+     `update_app_metadata` with `{"permanent":""}`, then `uninstall`, both `success`.
+     **Uninstalling also unmounts `/base/bin`**, root package included. After one more
+     reboot the ROM's sequence ran clean and root worked again (2026-12-06 15:30).
+
+Conclusion: a system data package is not a boot hook on this ROM, and `/base/bin` belongs
+to the root package. Remaining candidates: the ROM's own boot chain (what starts
+`install.sh` as BlackBerry World's user at every boot), or another trusted early hook.
 
 ## How root works on this ROM (found during step 3)
 
-Root is not kept mounted across boots. Term49 runs `/var/rootdata/install.sh` with its
-own app user, which may write installer jobs. The script copies `/var/android/recovery`
+Root is not kept mounted across boots. At every boot, about 2.5 minutes in,
+`/var/rootdata/install.sh` runs with BlackBerry World's user (`sys.appworld`, group 10013,
+which the installer's job queue ACL allows; Term49's group is not allowed, so running the
+script from Term49 fails with "Permission denied"). What starts it is **unknown**. The
+script copies `/var/android/recovery`
 (an unpacked `sys.data.getroot`) to `/var/android/getroot` and installs it with
 `action::install_apk`, waits for `/base/bin/g_nto`, does some Android-runtime steps, and
 installs and removes `sys.data.roottrigger` (an empty rcfs mounted on
-`/var/root_trigger`). Log in `/tmp/root_install.log`. Opening Term49 therefore restores
-root after a mistake like the one above.
+`/var/root_trigger`). Log in `/tmp/root_install.log`. A reboot therefore restores root
+after a mistake like the one above. Development Mode switches itself off at every reboot.
 
 ## Unknown
 

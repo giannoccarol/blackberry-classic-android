@@ -28,7 +28,9 @@ Nothing on the phone changes, apart from script files copied to `/accounts/devus
 - [x] rcfs writer on the PC, checked against `sys.data.getroot`'s image
 - [x] Runtime test: our image mounts; pathtrust refuses hand mounts but trusts the
       activator's, so the package route should work
-- [ ] Persistent test: install the test package, reboot, check the log, remove it
+- [x] Persistent test: done; system data packages are not re-activated at boot on this ROM,
+      and `/base/bin` conflicts with the root package (see bb10-boot.md)
+- [ ] Find what starts `/var/rootdata/install.sh` at boot (the ROM's own hook)
 
 **Exit test:** backups verified, and `docs/hardware/` has a page per subsystem needed by
 phase 1 (display, keyboard, USB, PMIC, RAM map).
