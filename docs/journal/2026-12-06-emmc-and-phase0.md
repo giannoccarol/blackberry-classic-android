@@ -1,0 +1,63 @@
+# 2026-12-06: eMMC write protection, phase 0 dump
+
+Phone: Classic SQC100-1, OS 10.3.3.3216, rooted, Development Mode on, USB to the PC.
+
+## Starting point
+
+Goal: Android on the Classic from the internal eMMC, chain-loaded from rooted BB10. First
+question: is the eMMC write-protected?
+
+## Root shell from the PC
+
+- `blackberry-connect` with Java 7 authorizes the SSH key. With the system Java (26) it times
+  out.
+- SSH failed with "Connection closed" during key exchange with `+ssh-rsa`-style options: the
+  client still picked ecdh and aes-gcm. Forcing `diffie-hellman-group14-sha1`, `aes128-ctr`,
+  `hmac-sha1` and `ssh-rsa` works (`tools/q20-ssh.sh`).
+- `/base/bin/__root` gives root, reading commands from stdin.
+- A C probe built with `qcc` and copied to `/accounts/devuser` could not run as root:
+  pathtrust, "Operation not permitted", also through `on -u` and `/bin/sh`. `python3.2`
+  refuses `-c` as root. Running `/base/usr/bin/python3.2` as `100:132` (devuser +
+  Disk_Drivers) with a script file works, and `ctypes` reaches `devctl`.
+
+## Write protection
+
+Before sending anything to the driver, we pulled `devb-sdmmc-rim-msmsdcc` and disassembled
+the devctl handlers, to know which actions write (details in
+[hardware/emmc.md](../hardware/emmc.md)). Then `tools/emmcprobe/emmcprobe.py -g`:
+
+- boot areas: permanent WP, both; boot config locked;
+- user area: permanent WP disabled forever, no power-on WP, 938 of 940 groups unprotected,
+  groups 3-4 (an unnamed region at 48-80 MiB) with temporary WP.
+
+The first scan stopped with EINVAL on the last request: it asked for 32 groups past the end
+of the disk. Clamping the length fixed it. The bit order of the CMD31 answer was checked by
+asking from group 3 and from group 4: the lowest two bits are the first group asked.
+
+Conclusion: the bootloader cannot change, everything else can. Android on the eMMC is
+possible, and a write fence in the kernel is required.
+
+## Phase 0 dump
+
+`tools/phase0/dump.sh` copies every region before user0 and both boot areas over SSH at about
+3.7 MB/s, and compares `cksum` on the phone and on the PC for each region. Then `/proc/boot`
+as a tar, process arguments, system page, `/dev` and the system log. The copy stays on the PC,
+outside git.
+
+Result:
+
+- All ten eMMC regions (1.4 GB) matched on the first try, nvram0 and cal_work0 included, even
+  though BB10 writes to them. The link ran faster than the first test, about 7 MB/s.
+- First `/proc/boot` attempt was wrong: `cd /proc/boot && tar -cf - .` started archiving the
+  whole root file system (`/apps`, `/.seed`, ...). Stopped at 500 MB and deleted. `/proc/boot`
+  has 100 symlinks, and archiving "." did not stay inside it. Passing the regular files
+  explicitly (`find . -type f`) gives 550 files, 23 MB.
+- `pidin syspage=all` only prints the header on BB10. Each section has to be asked by name
+  (`asinfo`, `hwinfo`, `intrinfo`, ...). `asinfo` already lists the reserved RAM areas
+  (smem, q6_fw, lpass, tz, efs): input for the RAM map.
+
+## Next
+
+- Board facts from the `/proc/boot` configs (display, keyboard, trackpad, PMIC, regulators).
+- RAM map from the system page.
+- Check that crypto domain 0 files on user0 are plain sectors on uda0.

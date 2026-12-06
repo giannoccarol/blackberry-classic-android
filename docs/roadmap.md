@@ -1,0 +1,77 @@
+# Roadmap
+
+Each phase lists its tasks and the exit test that closes it (see [METHOD.md](../METHOD.md)).
+
+## Phase 0: read-only groundwork
+
+Nothing on the phone changes, apart from script files copied to `/accounts/devuser`.
+
+- [x] Remote root shell from the PC, pathtrust workaround ([bb10-access.md](bb10-access.md))
+- [x] eMMC write protection and layout ([hardware/emmc.md](hardware/emmc.md))
+- [x] Backup of every eMMC region before user0 and of both boot areas, checked with cksum
+      on the phone and on the PC (`tools/phase0/dump.sh`)
+- [x] Copy of `/proc/boot`, process arguments, system page, `/dev`, system log
+- [ ] Board facts from the BB10 configs: GPIOs, regulators, I2C buses and addresses for
+      display, backlight, keyboard, trackpad, touch, PMIC, charger, LEDs, sensors, Wi-Fi/BT
+- [ ] RAM map from the system page: where QNX lives, what is free for a kernel
+- [ ] How the root package starts at boot: where an early hook can go
+
+**Exit test:** backups verified, and `docs/hardware/` has a page per subsystem needed by
+phase 1 (display, keyboard, USB, PMIC, RAM map).
+
+## Phase 1: Linux from RAM
+
+eMMC driver disabled in the kernel.
+
+- [ ] Loader: from rooted BB10, load kernel + initramfs, stop QNX, jump
+- [ ] Watchdogs left running by BB10 (including the TrustZone one) handled
+- [ ] Kernel 3.4 for MSM8960 with a Classic board file; simplefb on the screen BB10 left on
+- [ ] USB gadget: serial console or adb shell from the initramfs
+
+**Exit test:** the phone shows the kernel log on screen and gives a shell over USB, then
+a forced reboot brings it back to BB10.
+
+## Phase 2: fenced eMMC
+
+- [ ] msm_sdcc with a write whitelist built from the image file extents
+- [ ] Test with writes disabled: every write outside the whitelist is refused and logged
+- [ ] Read checks against the phase 0 backup
+
+**Exit test:** reads match the backup sector for sector; writes outside the whitelist are
+refused in a test run.
+
+## Phase 3: Android images in user0
+
+- [ ] Preallocated, contiguous image files for system, vendor, data, cache in user0
+      (crypto domain 0, plaintext), created from BB10
+- [ ] Extent list exported to the kernel; dm-linear devices on top
+- [ ] Removal procedure from BB10 that gives the space back
+
+**Exit test:** the initramfs mounts the images, and BB10 still boots and sees its files.
+
+## Phase 4: LineageOS 18.1 device tree
+
+Base: an existing 32-bit Krait LineageOS 18.1 tree, `hardware/qcom-caf/msm8960` HALs.
+
+- [ ] `device/blackberry/classic`: fstab on dm-linear, init, keylayout for the keyboard and
+      trackpad, SELinux permissive at first
+- [ ] Adreno 225: kgsl A2xx support (missing in the msm8974 3.4 trees) and KitKat-era blobs
+      with shims
+- [ ] Vendor blob extraction script that reads from the user's phone or a donor image
+
+**Exit test:** LineageOS boots to the launcher with GPU acceleration.
+
+## Phase 5: peripherals
+
+In this order: Wi-Fi (WCN3660), audio, battery and charging (PM8921), sensors, Bluetooth,
+GPS, camera, modem. The modem runs RIM firmware and may not be usable.
+
+**Exit test:** each item has a pass/fail line in the journal with the test used.
+
+## Phase 6: autostart
+
+- [ ] Early hook in BB10 that starts the loader
+- [ ] Escape key read before the loader runs; on failure, stay in BB10
+- [ ] Uninstall: remove the hook from BB10 and the images from user0
+
+**Exit test:** ten cold boots in a row reach Android; ten with the key held reach BB10.

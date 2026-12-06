@@ -1,0 +1,22 @@
+# Phone data never goes into git (METHOD.md, section 4)
+backups/
+dumps/
+*.img
+*.bin
+*.tar
+*.tar.gz
+*.bar
+SHA256SUMS
+slog2info*.txt
+pidin-*.txt
+
+# Secrets
+*.env
+.bb10-device.env
+debugtoken*
+
+# Build output
+arm/
+x86/
+__pycache__/
+*.pyc

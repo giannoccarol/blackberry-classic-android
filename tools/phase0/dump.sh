@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# Phase 0: read-only copy of everything Android must never lose or must learn from.
+#
+#   tools/phase0/dump.sh OUTDIR [emmc] [boot] [info]
+#
+# With no step names it runs all three.
+#
+# Copies, from a rooted BlackBerry Classic running BB10:
+#   - every eMMC region before user0 (RIM partition table, nvram0, cal_work0, the unnamed gap
+#     with the write-protected groups, dmi0, os0, os1, radio0) and the two boot areas;
+#   - the boot image file system /proc/boot (board configs, drivers, HALs) as a tar;
+#   - process list with arguments, system page, /dev listing and the system log.
+#
+# Only reads: dd from the /dev/emmc nodes, tar, cat, pidin, ls, slog2info. Each region is checked
+# with cksum on the phone and on the PC; a region that BB10 writes while we copy (nvram0,
+# cal_work0) may need more than one try.
+#
+# OUTDIR gets serial numbers, calibration and keys of THIS phone. Keep it private and out of git.
+set -euo pipefail
+
+tools=$(cd "$(dirname "$0")/.." && pwd)
+out=${1:?usage: $0 OUTDIR [emmc] [boot] [info]}
+shift
+steps=${*:-emmc boot info}
+mkdir -p "$out"
+cd "$out"
+
+log() { printf '%s %s\n' "$(date +%T)" "$*" | tee -a dump.log >&2; }
+root() { "$tools/q20-root.sh"; }
+
+# name  node  skip  count   (64 KiB blocks; count "-" = whole node)
+# The two uda0 slices fill the holes between named nodes, so together the list covers
+# LBA 0 to 2883584 (start of user0) without gaps on the Q20 (OS 10.3.3.3216).
+regions=(
+  "uda0-lba0-127          /dev/emmc/uda0      0    1"
+  "nvram0                 /dev/emmc/nvram0    0    -"
+  "cal_work0              /dev/emmc/cal_work0 0    -"
+  "uda0-lba81920-196607   /dev/emmc/uda0      640  896"
+  "dmi0                   /dev/emmc/dmi0      0    -"
+  "os0                    /dev/emmc/os0       0    -"
+  "os1                    /dev/emmc/os1       0    -"
+  "radio0                 /dev/emmc/radio0    0    -"
+  "boot0                  /dev/emmc/boot0     0    -"
+  "boot1                  /dev/emmc/boot1     0    -"
+)
+
+ddcmd() { # node skip count
+  local c="dd if=$1 bs=65536 skip=$2"
+  [ "$3" = "-" ] || c="$c count=$3"
+  echo "$c 2>/dev/null"
+}
+
+dump_emmc() {
+  local r name node skip count try ok local_sum phone_sum
+  for r in "${regions[@]}"; do
+    read -r name node skip count <<<"$r"
+    ok=0
+    for try in 1 2 3; do
+      ddcmd "$node" "$skip" "$count" | root > "$name.img"
+      local_sum=$(cksum < "$name.img" | awk '{print $1, $2}')
+      phone_sum=$(echo "$(ddcmd "$node" "$skip" "$count") | /usr/bin/cksum" | root | awk '{print $1, $2}')
+      if [ "$local_sum" = "$phone_sum" ]; then ok=1; break; fi
+      log "$name: try $try differs (pc $local_sum, phone $phone_sum)"
+    done
+    if [ $ok = 1 ]; then
+      log "$name: OK $(stat -c %s "$name.img") bytes, cksum $local_sum"
+    else
+      log "$name: NOT VERIFIED (BB10 is probably writing to it)"
+      fail=1
+    fi
+  done
+}
+
+dump_boot() {
+  # Regular files only. /proc/boot also holds symlinks, and the phone's tar follows them:
+  # archiving "." once pulled in the whole root file system.
+  log "copying /proc/boot (regular files)"
+  echo 'cd /proc/boot && /usr/bin/tar -cf - $(find . -type f)' | root > proc-boot.tar
+  echo "ls -l /proc/boot" | root > proc-boot-listing.txt
+  log "proc-boot.tar: $(tar -tf proc-boot.tar | grep -vc '/$') files, $(grep -c '^-' proc-boot-listing.txt) regular files on the phone"
+}
+
+dump_info() {
+  log "system information"
+  echo "pidin arg" | root > pidin-arg.txt
+  # "syspage=all" only prints the header on BB10: ask for each section
+  echo 'for s in system qtime callout cpuinfo cacheattr intrinfo smp pminfo asinfo hwinfo typed_strings strings mdriver; do echo "== $s"; pidin syspage=$s; done' \
+    | root > pidin-syspage.txt 2>&1
+  echo "ls -lR /dev" | root > dev-listing.txt 2>&1
+  echo "slog2info" | root > slog2info.txt 2>&1
+}
+
+log "phase 0 dump into $out: $steps"
+echo "uname -a" | root > uname.txt
+fail=0
+for step in $steps; do
+  case $step in
+    emmc) dump_emmc ;;
+    boot) dump_boot ;;
+    info) dump_info ;;
+    *) log "unknown step $step"; exit 2 ;;
+  esac
+done
+
+sha256sum ./*.img ./*.tar ./*.txt 2>/dev/null > SHA256SUMS || true
+log "done, SHA256SUMS written"
+exit $fail

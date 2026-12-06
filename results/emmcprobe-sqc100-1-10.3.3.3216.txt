@@ -1,0 +1,108 @@
+emmcprobe.py: /dev/emmc/uda0 (read-only) uid=100 gid=132
+== DEVICE_INFO
+  dtype=1 flags=0x0
+  mid=0x11 oid=0x0000 pnm='016G93' prv=0x20 date=4/2013
+  spec=4.6 security=0x0 caps=0x47eb dtr=52000000 timing=3 bus_width=8
+  sectors=30777344 sector_size=512 native=4096 super_page=131072 start_sector=0
+  wp_size=16777216 erase_size=4194304 trim=131072 read=131072 write=131072
+== EXT_CSD
+  EXT_CSD_REV=6  SEC_COUNT=30777344 (15028.0 MiB)
+  BOOT_SIZE_MULT=32 (4096 KiB per area)  RPMB_SIZE_MULT=4 (512 KiB)
+  ERASE_GROUP_DEF=1  HC_ERASE_GRP_SIZE=8 (4096 KiB)  HC_WP_GRP_SIZE=4
+  -> WP group = 16384 KiB (32768 sectors)
+  USER_WP[171]=0xd0: US_PERM_WP_DIS CD_PERM_WP_DIS PERM_PSWD_DIS
+  BOOT_WP[173]=0x04: B_PERM_WP_EN
+  BOOT_WP_STATUS area 1: permanently protected
+  BOOT_WP_STATUS area 2: permanently protected
+  PARTITION_CONFIG[179]=0x08 (boot enabled=1, access=0)  BOOT_CONFIG_PROT[178]=0x10  BOOT_BUS_CONDITIONS[177]=0x04
+  PARTITION_SETTING_COMPLETED[155]=0  PARTITIONS_ATTRIBUTE[156]=0x00  PARTITIONING_SUPPORT[160]=0x03
+  RST_n_FUNCTION[162]=0x02  SEC_FEATURE_SUPPORT[231]=0x55  DEVICE_TYPE[196]=0x17  HS_TIMING[185]=1
+  -- raw EXT_CSD --
+  000: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  016: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  032: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  048: 00 00 00 00 00 00 00 00 00 00 00 00 0a 00 00 01
+  064: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  080: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  096: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  112: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  128: 00 00 01 00 00 00 01 00 00 00 00 00 00 00 00 00
+  144: 00 00 00 00 00 00 00 00 00 00 00 00 00 d6 01 00
+  160: 03 00 02 00 00 00 05 1f 04 01 00 d0 00 04 0a 01
+  176: 00 04 10 08 00 00 00 00 00 01 00 00 00 00 00 00
+  192: 06 00 02 00 17 0f 0a 01 77 77 11 11 00 1e 0f 3c
+  208: 0f 64 14 00 00 a0 d5 01 00 11 00 09 07 04 10 0c
+  224: 08 09 20 00 07 fa ea 55 01 00 50 0a 88 22 77 22
+  240: 00 1e 08 00 00 00 00 32 05 00 00 00 00 00 00 00
+  256: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  272: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  288: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  304: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  320: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  336: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  352: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  368: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  384: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  400: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  416: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  432: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  448: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  464: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  480: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  496: 00 00 00 00 3f 3f 01 01 01 00 00 00 00 00 00 00
+  check: DEVICE_INFO.sectors=30777344, EXT_CSD.SEC_COUNT=30777344 -> match
+== Nodes in /dev/emmc
+  /dev/emmc/boot0
+    hw: ptype=1(BOOT1) pflags=0x2 [ENH] start=0 num=8192 (4.0 MiB) reads=8329 writes=0
+    sw: PARTENTRY offset=0 size=8192 (4.0 MiB) type=0
+  /dev/emmc/boot0.01000000-0000-0000-0000-000000000000
+    hw: ptype=1(BOOT1) pflags=0x2 [ENH] start=0 num=8192 (4.0 MiB) reads=8329 writes=0
+    sw: PARTENTRY offset=34 size=488 (0.2 MiB) type=255
+  /dev/emmc/boot0.02000000-0000-0000-0000-000000000000
+    hw: ptype=1(BOOT1) pflags=0x2 [ENH] start=0 num=8192 (4.0 MiB) reads=8329 writes=0
+    sw: PARTENTRY offset=522 size=198 (0.1 MiB) type=255
+  /dev/emmc/boot1
+    hw: ptype=2(BOOT2) pflags=0x2 [ENH] start=0 num=8192 (4.0 MiB) reads=8201 writes=0
+    sw: PARTENTRY offset=0 size=8192 (4.0 MiB) type=0
+  /dev/emmc/cal_work0
+    hw: ptype=0(USER) pflags=0x4 [VIRTUAL] start=8192 num=73728 (36.0 MiB) reads=153761 writes=99513
+    sw: PARTENTRY offset=0 size=73728 (36.0 MiB) type=0
+  /dev/emmc/dmi0
+    hw: ptype=0(USER) pflags=0x4 [VIRTUAL] start=196608 num=65536 (32.0 MiB) reads=65545 writes=0
+    sw: PARTENTRY offset=0 size=65536 (32.0 MiB) type=0
+  /dev/emmc/nvram0
+    hw: ptype=0(USER) pflags=0x4 [VIRTUAL] start=128 num=8064 (3.9 MiB) reads=28913 writes=1344
+    sw: PARTENTRY offset=0 size=8064 (3.9 MiB) type=0
+  /dev/emmc/os0
+    hw: ptype=0(USER) pflags=0x4 [VIRTUAL] start=262144 num=1048576 (512.0 MiB) reads=3198329 writes=0
+    sw: PARTENTRY offset=0 size=1048576 (512.0 MiB) type=0
+  /dev/emmc/os0t179
+    hw: ptype=0(USER) pflags=0x4 [VIRTUAL] start=262144 num=1048576 (512.0 MiB) reads=3198329 writes=0
+    sw: PARTENTRY offset=24576 size=1024000 (500.0 MiB) type=179
+  /dev/emmc/os1
+    hw: ptype=0(USER) pflags=0x4 [VIRTUAL] start=1310720 num=1048576 (512.0 MiB) reads=2232457 writes=0
+    sw: PARTENTRY offset=0 size=1048576 (512.0 MiB) type=0
+  /dev/emmc/os1t179
+    hw: ptype=0(USER) pflags=0x4 [VIRTUAL] start=1310720 num=1048576 (512.0 MiB) reads=2232457 writes=0
+    sw: PARTENTRY offset=24576 size=1024000 (500.0 MiB) type=179
+  /dev/emmc/radio0
+    hw: ptype=0(USER) pflags=0x4 [VIRTUAL] start=2359296 num=524288 (256.0 MiB) reads=1223649 writes=0
+    sw: PARTENTRY offset=0 size=524288 (256.0 MiB) type=0
+  /dev/emmc/radio0t178
+    hw: ptype=0(USER) pflags=0x4 [VIRTUAL] start=2359296 num=524288 (256.0 MiB) reads=1223649 writes=0
+    sw: PARTENTRY offset=264192 size=260096 (127.0 MiB) type=178
+  /dev/emmc/radio0t179
+    hw: ptype=0(USER) pflags=0x4 [VIRTUAL] start=2359296 num=524288 (256.0 MiB) reads=1223649 writes=0
+    sw: PARTENTRY offset=2048 size=260096 (127.0 MiB) type=179
+  /dev/emmc/uda0
+    hw: ptype=0(USER) pflags=0x0 start=0 num=30777344 (15028.0 MiB) reads=400265 writes=0
+    sw: PARTENTRY offset=0 size=30777344 (15028.0 MiB) type=0
+  /dev/emmc/user0
+    hw: ptype=0(USER) pflags=0x4 [VIRTUAL] start=2883584 num=27893760 (13620.0 MiB) reads=3008793 writes=732494
+    sw: PARTENTRY offset=0 size=27893760 (13620.0 MiB) type=0
+== User area WP groups (CMD31)
+  group=32768 sectors (16.0 MiB), groups=940
+  raw lba=0 prot=0x0000000000000140
+  groups 3-4 (LBA 98304-163839, 32.0 MiB) temporary protection
+  totals: unprotected=938 temporary=2 power-on=0 permanent=0 (read 940 of 940)
+(exit 0)
