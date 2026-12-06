@@ -50,10 +50,13 @@ Two commits on top of the LineageOS tree, local for now (published with the fork
 `tools/phase1/build-kernel.sh classic_defconfig OUTDIR` gives a 4.9 MB zImage with one
 machine record, no warnings in the new files. Nothing has run on the phone yet.
 
-The `classicfb=` values come from the registers of the display engine while BB10 shows a
-picture: `tools/phase1/fbprobe.sh` reads the MDP4 pipes, overlay and DMA_P, read-only, and
-only if the system log says the screen is on (reading a block whose clock is off can hang
-the bus).
+The `classicfb=` values come from the display registers, read by `tools/phase1/fbprobe.sh`
+([hardware/display.md](../hardware/display.md)): BB10 shows a 720x720 `a8r8g8b8` buffer
+with a 2944-byte stride. simplefb alone is not enough, though: the panel is in DSI command
+mode, so each new picture has to be sent with an MDP kick, and MDP reads through an SMMU.
+Next in the board file: MDP and DSI clocks on, MDP SMMU in bypass, our buffer in pipe RGB1,
+periodic kick. The `scanout_reg` option of simplefb does not apply here (the register holds
+an SMMU address).
 
 ## Rejected: our MSM8974 Lumia tree
 

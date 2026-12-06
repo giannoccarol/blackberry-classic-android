@@ -1,16 +1,26 @@
 #!/usr/bin/env bash
-# Run fbprobe.py on the phone, only if the screen is on (see fbprobe.py). Read-only.
+# Run fbprobe.py on the phone, only while the screen is on (see fbprobe.py). Read-only.
+# Waits up to WAIT seconds (default 120) for the system log to say the screen is on, so it can
+# be started first and the phone woken afterwards.
 set -euo pipefail
 tools=$(cd "$(dirname "$0")/.." && pwd)
+wait_s=${WAIT:-120}
 "$tools/q20-ssh.sh" 'cat > /accounts/devuser/fbprobe.py' < "$(dirname "$0")/fbprobe.py"
-"$tools/q20-root.sh" <<'SH'
-last=$(slog2info 2>/dev/null | grep -E "LCD is now (on|off)" | tail -1)
-echo "last screen state: $last"
-case "$last" in
+"$tools/q20-root.sh" <<SH
+i=0
+while :; do
+  last=\$(slog2info 2>/dev/null | grep -E "LCD is now (on|off)" | tail -1)
+  case "\$last" in *"LCD is now on"*) break ;; esac
+  i=\$((i + 1))
+  if [ \$i -ge $wait_s ]; then echo "screen did not come on in $wait_s s: not touching MDP registers"; break; fi
+  sleep 1
+done
+echo "last screen state: \$last"
+case "\$last" in
   *"LCD is now on"*)
+    sleep 2
     on -u 100:132 -A io,allow,nonroot -A mem_phys,allow,nonroot -e PYTHONHOME=/usr \
       /base/usr/bin/python3.2 /accounts/devuser/fbprobe.py ;;
-  *) echo "screen is not on: not touching MDP registers" ;;
 esac
 rm -f /accounts/devuser/fbprobe.py
 SH

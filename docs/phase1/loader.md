@@ -56,3 +56,7 @@ from identity-mapped code, and jump to the kernel.
 - Where the kernel and initramfs go: physical memory free of QNX and of the modem, audio
   and TrustZone areas ([ram-map.md](../hardware/ram-map.md)).
 - An identity-mapped trampoline page for turning the MMU off.
+- The display: the panel runs in DSI command mode and BB10 switches MDP's clocks off while
+  the picture is still, and MDP reads through an SMMU whose page table is in QNX RAM. What
+  Linux, or the loader just before the jump, has to set up is in
+  [hardware/display.md](../hardware/display.md).

@@ -44,6 +44,9 @@ Measured on a Classic SQC100-1 (board rev 11) with OS 10.3.3.3216.
   sensors, NFC, SlimPort, cameras, audio chip, fuel gauge), the keyboard matrix, 27 of 35
   MSM GPIOs and 9 PMIC-side pins named from the bootloader's own table. Wi-Fi and Bluetooth
   are a Broadcom BCM4334, not Qualcomm. [docs/hardware/inventory.md](docs/hardware/inventory.md)
+- **Display** (read in phase 1): 720x720 panel in MIPI DSI command mode, one 32-bit layer
+  that MDP reads through an SMMU, clocks off while the picture is still.
+  [docs/hardware/display.md](docs/hardware/display.md)
 - **Root shell from the PC** over the Development Mode USB link, with the pathtrust
   workaround. [docs/bb10-access.md](docs/bb10-access.md)
 - **Boot hook**: how this rooted ROM restarts root at every boot, why a system data package
@@ -59,8 +62,8 @@ Measured on a Classic SQC100-1 (board rev 11) with OS 10.3.3.3216.
 - Linux 3.4 for the Classic builds on the PC: LineageOS's kernel for Sony's MSM8960 phones,
   with a minimal Classic board file and simplefb to show the screen BB10 leaves on. Not run
   on the phone yet. [docs/phase1/kernel.md](docs/phase1/kernel.md)
-- Next: read the display parameters BB10 uses (screen on, read-only), and the loader's
-  remaining parts (second core, watchdogs, memory placement, MMU-off trampoline).
+- Next: the display part of the board file (MDP clocks, SMMU bypass, frame kick), and the
+  loader's remaining parts (second core, watchdogs, memory placement, MMU-off trampoline).
 
 ## Phases
 

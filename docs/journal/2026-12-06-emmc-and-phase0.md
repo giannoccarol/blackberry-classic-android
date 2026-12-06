@@ -232,10 +232,22 @@ table, the root package files and the `deckard` installer package (read-only, ab
 - `tools/phase1/fbprobe.sh` written; its first run, with the screen off, stopped as intended
   without touching the display registers.
 
+## Display registers
+
+- First read with the screen on: every MDP register gave 0x00004000. The address was right
+  (BB10's HWIO table says MDP is at 0x05100000): BB10 switches MDP off while the picture is
+  still. fbprobe now watches MMSS_CC and reads MDP and DSI only while their clocks are on.
+- With a list scrolled by hand: DSI command mode, 2 lanes, one 720x720 32-bit layer on pipe
+  RGB1 at an SMMU address; through the SMMU page table that buffer is physical 0x8F000000,
+  contiguous. With the picture still, MDP was on in 0 of 26949 samples; while scrolling, in
+  all of them in one run and in 1 of 23697 in another. Details in
+  [hardware/display.md](../hardware/display.md).
+- The screen timeout was set to 5 minutes on the phone for these reads.
+
 ## Next
 
-- Read the display registers with the screen on (`tools/phase1/fbprobe.sh`), fill in
-  `classicfb=`.
+- Board file display: MDP and DSI clocks, MDP SMMU bypass, buffer in RGB1, frame kick.
+  Before that, read the DSI PLL and PHY registers, still and moving.
 - Loader: second core, watchdogs, memory placement, MMU-off trampoline.
 - Hook action: wait for root, start the loader, escape key.
 - Last 8 pin IDs: follow the sensor config structure, or read the pins' state on the phone.
