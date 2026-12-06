@@ -66,8 +66,14 @@ Measured on a Classic SQC100-1 (board rev 11) with OS 10.3.3.3216.
   our buffer in BB10's layer, a frame sent every 50 ms. Builds; untested until the loader
   runs. Trying it from a running BB10 does not work: BB10's clock driver and ours fight
   over the same registers.
-- Next: the loader's remaining parts (second core, watchdogs, memory placement, MMU-off
-  trampoline).
+- Second core: QNX sends every device interrupt to core 0, but an unused interrupt pointed
+  at core 1 runs our handler there; so both cores can be stopped. The Krait power and
+  watchdog registers are hidden from QNX by TrustZone.
+- The loader is written and tested on the PC (not on the phone yet): it stops QNX on
+  both cores from two interrupt handlers, parks core 1, copies kernel, initramfs and
+  ATAGS into place and jumps. [docs/phase1/loader.md](docs/phase1/loader.md)
+- Next: a dry run of the loader on the phone, an initramfs with a USB shell, the first
+  real start.
 
 ## Phases
 
@@ -95,6 +101,7 @@ included: [docs/journal/](docs/journal/).
 | `tools/rcfs/rcfs.py` | read and build BB10 rcfs images |
 | `tools/hook/` | system data BAR builder, hook test material, generator and build script of the forwarding library proxy |
 | `tools/phase1/` | loader feasibility probes (privileges, CPU mode, interrupt handler in SVC mode), display probes run only while the screen is on (MDP layer and SMMU mapping, clocks, DSI PLL and PHY), kernel build script |
+| `tools/loader/` | the loader: takeover code (ARM assembly), memory and ATAGS planner, phone-side runner, PC tests |
 
 Every tool that touches the phone says what it does in its first lines; probes are
 read-only unless their name or header says otherwise.

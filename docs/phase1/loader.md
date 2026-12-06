@@ -1,4 +1,4 @@
-# Phase 1: loader feasibility
+# Phase 1: loader
 
 Goal of the loader: from a running BB10, put a Linux kernel and initramfs in RAM, stop QNX
 (both cores, interrupts, MMU, caches, watchdogs) and jump to the kernel.
@@ -86,17 +86,87 @@ the handler was attached, before the interrupt was pointed at core 1: an old edg
 on the unused line, delivered as soon as QNX enabled it. So the parking handler must check
 the core number (MPIDR) and return at once on core 0. QNX ran on normally after both runs.
 
+## The loader (tools/loader, written 2026-12-06, not run yet)
+
+| File | What it is |
+|---|---|
+| `takeover.S` | the code that stops QNX: two interrupt handlers, 1.4 KB, no literal pools |
+| `build.sh` | assembles it with the LineageOS GCC 4.9: `takeover.bin` and entry offsets |
+| `plan.py` | memory plan, ATAGS, Linux RAM banks, page table, parameter block (Python 3.2) |
+| `loader.py` | runs on the phone; dry run by default, `--go` to really start Linux |
+| `crumbs.py` | after a reset, reads how far the last run got |
+| `test_plan.py`, `test_loader.py` | 21 tests on the PC (offsets against the assembly, banks against the carve-outs, overlaps, a full build step with fake allocations) |
+
+### Memory
+
+| Physical | What |
+|---|---|
+| 0x80200100 | ATAGS (`PHYS_OFFSET` 0x80200000 is fixed in the kernel) |
+| 0x80208000-0x81400000 | decompressed kernel (`_end` is 0x8123c2d0 today), kept free |
+| 0x82000000 | zImage, copied there and started there |
+| 0x83000000 | initramfs, up to 0x86400000 |
+| 0x8f000000 | simplefb framebuffer (the board file removes it from Linux RAM) |
+| 0xbfff6f00 | progress word, in BB10's preserved memory; optional |
+| QNX gives it | work area: page table, parameters, ATAGS, takeover code |
+
+Linux RAM (ATAG_MEM): 0x80200000-0x86400000, 0x8ec00000-0x8f700000, 0x8f800000-0x8fb00000,
+0x8fe00000-0xbf1f6000 and 0xc0000000-0xfffff000, minus the work area (core 1 stays parked
+in its code). Left out: smem, the unknown block 0x86433000-0x883fffff, modem, modem
+firmware, audio DSP, TrustZone, modem file system cache, reset info, preserved memory, log
+buffers. Command line by default: `console=tty0 classicfb=0x8f000000,720x720,2944,a8r8g8b8,mdp
+maxcpus=1 loglevel=8 ignore_loglevel rdinit=/init`.
+
+### Sequence
+
+`loader.py` allocates the work area and the zImage and initramfs buffers as physically
+contiguous, non-cached memory from QNX (retrying if one lands on a destination), maps the
+work area a second time, executable, at a virtual address with the same offset inside its
+MiB as its physical address, writes everything and reads it back. With `--go` it waits
+(`--delay`, to unplug USB), attaches `cpu1_entry` to GIC 47, sets `P_GO`, and attaches
+`cpu0_entry` to the clock interrupt. Then, within a millisecond:
+
+1. **core 0**, in the clock handler: masks interrupts, points GIC 47 at core 1 and makes it
+   pending, switches to our page table (RAM 1:1 Normal non-cacheable, peripherals 1:1
+   Device, the code's MiB also at its QNX address; TEX remap off) and continues at the
+   code's physical address;
+2. **core 1**, in the GIC 47 handler: same switch, completes GIC 47, drops the cache lines
+   of our buffers, cleans and invalidates its L1, turns its MMU off, says so in `P_PARKED`
+   and waits (`wfe`) for a start address in `P_RELEASE`;
+3. **core 0** drops the cache lines of our buffers, waits for core 1 (or stops with
+   progress 0xe01), completes the clock interrupt in the GIC and clears its active state
+   (Linux uses the same interrupt for its timer), turns the distributor off, cleans and
+   invalidates L1 and L2, turns its MMU and caches off, copies ATAGS, zImage and initramfs
+   and checks each copy against its sum (or stops with 0xe02), invalidates the caches and
+   jumps to the zImage with r0 = 0, r1 = 3396, r2 = 0x80200100.
+
+Why the caches are handled that way: from the switch on, no cacheable access is made, so
+nothing new enters the caches; what QNX left there is either dropped (lines of our own
+buffers, which could otherwise be written back over them) or written back before the
+copies (everything else), and the final invalidate leaves the kernel's decompressor clean
+caches to turn on.
+
+### Known risks before the first run
+
+- A QNX deadlock: if QNX on core 1 waits for core 0 with interrupts masked when core 0
+  stops in our handler, core 1 never takes GIC 47 (progress 0xe01).
+- Bus masters QNX leaves running: with a USB cable in, the USB controller keeps writing
+  into RAM Linux will use (hence the delay to unplug); an eMMC transfer in flight is cut
+  as by a power loss (QNX6 file systems are built to survive that).
+- The AP watchdog, if enabled, resets the phone some seconds after QNX stops: a way back
+  to BB10, but Linux will have to deal with it.
+- Not checked on the phone: whether QNX accepts the executable second mapping of
+  physical memory, and the cache set/way operations' behaviour from the non-secure side
+  (an invalidate may write back on this core).
+
 ## Still to solve
 
-- The second core: we can run our code on it (above); the parking code itself (MMU off,
-  waiting on a flag) is still to write.
-- Watchdogs: see above; the AP watchdog's state is unknown until the first loader test.
-- Where the kernel and initramfs go: physical memory free of QNX and of the modem, audio
-  and TrustZone areas ([ram-map.md](../hardware/ram-map.md)).
-- An identity-mapped trampoline page for turning the MMU off.
+- A dry run of `loader.py` on the phone (allocations and mappings only), then a read of
+  what BB10 keeps at the progress word's address.
+- An initramfs with a shell and the USB gadget.
+- The second core for Linux: it waits in our loop; the kernel needs a way to release it.
 - The display: the panel runs in DSI command mode and BB10 switches MDP's clocks off while
   the picture is still, and MDP reads through an SMMU whose page table is in QNX RAM. What
-  Linux, or the loader just before the jump, has to set up is in
-  [hardware/display.md](../hardware/display.md). Nothing in the display clocks can be
-  touched while QNX runs: BB10's clock driver rewrites the clock registers from its own
-  copy and fails when they differ (tested, see display.md).
+  Linux has to set up is in [hardware/display.md](../hardware/display.md); the board file
+  does it. Nothing in the display clocks can be touched while QNX runs: BB10's clock
+  driver rewrites the clock registers from its own copy and fails when they differ
+  (tested, see display.md).

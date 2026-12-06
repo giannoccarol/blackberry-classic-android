@@ -20,3 +20,6 @@ arm/
 x86/
 __pycache__/
 *.pyc
+
+# Loader build output
+tools/loader/out/

@@ -264,10 +264,21 @@ table, the root package files and the `deckard` installer package (read-only, ab
   clean boot, no display errors, root back. Lesson: no display-clock writes while QNX runs.
   The test moves to the loader.
 
+## Loader written (PC only)
+
+- Prior art checked: bb10root/playbook-linux (forked from Psyden57/playbook-linux) starts
+  Linux on the PlayBook before QNX, in place of the boot image, so it has nothing on
+  stopping a running QNX; it leaves the OMAP watchdog running.
+- `tools/loader`: `takeover.S` (both cores, page table switch, caches, copies with sums,
+  jump), `plan.py` (memory plan, ATAGS, banks, page table, parameter block), `loader.py`
+  (dry run by default), `crumbs.py`; 21 tests pass on the PC. No ARM emulator here (QEMU
+  is not installed), so the assembly is checked by tests on its build output only.
+
 ## Next
 
-- Display path test: only from the loader, with QNX stopped.
-- Loader: second core, watchdogs, memory placement, MMU-off trampoline.
+- Loader dry run on the phone, then the progress word's address read from BB10.
+- Initramfs with a shell and the USB gadget; then the first `--go`, which also tests the
+  display path and tells whether the AP watchdog bites.
 - Hook action: wait for root, start the loader, escape key.
 - Last 8 pin IDs: follow the sensor config structure, or read the pins' state on the phone.
 - Check that crypto domain 0 files on user0 are plain sectors on uda0.

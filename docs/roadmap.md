@@ -46,8 +46,8 @@ eMMC driver disabled in the kernel.
 
 - [ ] Loader: from rooted BB10, load kernel + initramfs, stop QNX, jump
       ([phase1/loader.md](phase1/loader.md)): own code runs, physical RAM is reachable,
-      and an interrupt handler of ours runs in SVC mode; second core, watchdogs and the
-      jump still to do
+      our handlers run in SVC mode on core 0 and on core 1; `tools/loader` written and
+      tested on the PC, not run on the phone yet
 - [ ] Watchdogs left running by BB10 (including the TrustZone one) handled
 - [ ] Kernel 3.4 for MSM8960 with a Classic board file; simplefb on the screen BB10 left on
       (base: LineageOS android_kernel_sony_msm8x60 lineage-18.1; board file, simplefb with
