@@ -17,6 +17,7 @@ mkdir -p "$out"
 "${tc}ld" -Ttext=0 -e cpu0_entry --no-undefined -o "$out/takeover.elf" "$out/takeover.o"
 "${tc}objcopy" -O binary -j .text "$out/takeover.elf" "$out/takeover.bin"
 "${tc}objdump" -d "$out/takeover.elf" > "$out/takeover.lst"
+"${tc}objdump" -r "$out/takeover.o" > "$out/takeover.relocs"   # must hold no absolute relocation
 # offsets from code_start, which is where the binary starts
 "${tc}nm" "$out/takeover.elf" | awk '
   { a[$3] = strtonum("0x" $1) }

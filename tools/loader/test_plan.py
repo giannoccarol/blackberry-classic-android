@@ -189,6 +189,12 @@ class Param(unittest.TestCase):
                          [0x85000000, plan.ZIMAGE_PA, len(data), plan.sum32(data)])
         self.assertEqual([u("NWRITE"), u("WRITE"), u("WRITE", 1)], [1, 0x12500140, 0])
 
+    def test_test_picture(self):
+        b = plan.param_block(0x84500000, 0x71300000, 0x40001000, [], [], [], fb=plan.FB_PA)
+        self.assertEqual(struct.unpack_from("<I", b, plan.P["FB"])[0], plan.FB_PA)
+        b = plan.param_block(0x84500000, 0x71300000, 0x40001000, [], [], [])
+        self.assertEqual(struct.unpack_from("<I", b, plan.P["FB"])[0], 0)
+
     def test_reset_at(self):
         b = plan.param_block(0x84500000, 0x71300000, 0x40001000, [], [], [], reset_at=0x109)
         u = lambda name: struct.unpack_from("<I", b, plan.P[name])[0]
@@ -217,9 +223,9 @@ class Build(unittest.TestCase):
         # first instruction of both entries reads MPIDR (mrc p15, 0, r2, c0, c0, 5)
         for e in ("cpu0_entry", "cpu1_entry"):
             self.assertEqual(struct.unpack_from("<I", code, info[e])[0], 0xee102fb0)
-        # switch_table runs while the old and new tables are both live: one page
-        lst = read(os.path.join(out, "takeover.lst"))
-        self.assertNotIn(".word", lst, "no literal pools: the code runs at two addresses")
+        # the code runs at two addresses (QNX's mapping, then physical): no absolute address
+        relocs = read(os.path.join(out, "takeover.relocs"))
+        self.assertNotIn("R_ARM_ABS", relocs)
 
 
 if __name__ == "__main__":

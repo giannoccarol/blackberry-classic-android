@@ -72,7 +72,7 @@ P = dict(MAGIC=0x000, VERSION=0x004, GO=0x008, PROGRESS=0x00c, PARKED=0x010,
          GICD_VA=0x028, CLOCK_IRQ=0x02c, ENTRY=0x030, MACH=0x034, ATAGS=0x038,
          CRUMB_PA=0x03c, GICD=0x040, GICC=0x044, IRQ1=0x048, TIMEOUT=0x04c,
          NRANGE=0x050, RANGE=0x054, NCOPY=0x094, COPY=0x098, NWRITE=0x118, WRITE=0x11c,
-         RESET_AT=0x15c, PSHOLD=0x160, WDT0=0x164, END=0x168)
+         RESET_AT=0x15c, PSHOLD=0x160, WDT0=0x164, FB=0x168, END=0x16c)
 PARAM_SIZE = 0x200
 MAGIC = 0x444C4C43
 VERSION = 1
@@ -178,7 +178,7 @@ def first_level_table(code_va, code_pa, code_size):
 
 
 def param_block(wa_pa, code_va, gicd_va, ranges, copies, writes, crumb_pa=CRUMB_PA, reset_at=0,
-                entry=ZIMAGE_PA):
+                entry=ZIMAGE_PA, fb=0):
     """ranges: [(pa, len)]; copies: [(src_pa, dst_pa, data)] (data padded to 4 for sums);
     writes: [(pa, value)]; reset_at: progress value (PROGRESS) at which takeover.S resets
     the phone through PS_HOLD, 0 for never."""
@@ -205,7 +205,7 @@ def param_block(wa_pa, code_va, gicd_va, ranges, copies, writes, crumb_pa=CRUMB_
     put(P["NWRITE"], len(writes))
     for i, (pa, val) in enumerate(writes):
         put(P["WRITE"] + 8 * i, pa, val)
-    put(P["RESET_AT"], reset_at, PSHOLD_PA, WDT0_PA)
+    put(P["RESET_AT"], reset_at, PSHOLD_PA, WDT0_PA, fb)
     return bytes(b)
 
 
@@ -246,8 +246,16 @@ PROGRESS = {
     0x107: "register writes done",
     0x108: "copies done, sums right",
     0x109: "caches invalidated, jumping to the kernel",
+    0x110: "test picture: MDP clocks on",
+    0x111: "test picture: DSI PLL ready, DSI clocks on",
+    0x112: "test picture: MDP SMMU in bypass",
+    0x113: "test picture: drawn, overlay 0 started",
+    0x114: "test picture: overlay 0 done",
     0xE01: "ERROR: core 1 did not park in time",
     0xE02: "ERROR: a copy does not match its sum",
+    0xE03: "ERROR: test picture: MDP power switch off",
+    0xE04: "ERROR: test picture: DSI PLL not ready",
+    0xE05: "ERROR: test picture: overlay 0 not done",
 }
 PARKED = {0: "not entered", 1: "core 1 in its handler", 2: "core 1 on our page table",
           3: "core 1 parked"}

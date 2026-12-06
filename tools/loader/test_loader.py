@@ -75,7 +75,7 @@ class Build(unittest.TestCase):
         a.code, a.info, a.zimage = self.files["takeover.bin"], self.files["takeover.json"], self.files["zImage"]
         a.image = None
         a.initrd = self.files["initrd"] if initrd else None
-        a.cmdline, a.no_crumb, a.reset_at = plan.DEFAULT_CMDLINE, False, 0
+        a.cmdline, a.no_crumb, a.reset_at, a.no_test_picture = plan.DEFAULT_CMDLINE, False, 0, False
         return a
 
     def test_build(self):
@@ -91,6 +91,7 @@ class Build(unittest.TestCase):
         self.assertEqual(w(plan.P["CODE_VA"]), code_va)
         self.assertEqual(w(plan.P["GICD_VA"]), 0x40001000)
         self.assertEqual(w(plan.P["GO"]), 0)
+        self.assertEqual(w(plan.P["FB"]), plan.FB_PA)
         self.assertEqual(w(plan.P["NRANGE"]), 3)
         zbuf, ibuf = FakeBuffer.made[2], FakeBuffer.made[3]
         ranges = [(w(plan.P["RANGE"] + 8 * i), w(plan.P["RANGE"] + 8 * i + 4)) for i in range(3)]

@@ -33,6 +33,12 @@
 @ reset (it did not in the second real start), the apps watchdog set to bite at once. A
 @ reset right away means that step was reached.
 @
+@ Test picture: with P_FB set, core 0 also shows four bands (red, green, blue, white) on the
+@ panel right before the jump, the way the kernel's board file will drive the display:
+@ MDP and DSI clocks on, DSI PLL started if off, MDP SMMU in bypass, pipe RGB1 on P_FB,
+@ overlay 0 sent (docs/hardware/display.md). The panel keeps the picture, so it stays
+@ while the kernel starts. Progress 0x110-0x114, errors 0xe03-0xe05.
+@
 @ The set/way loop follows the cache maintenance example in the ARM Architecture
 @ Reference Manual (ARMv7-A/R, "Performing cache maintenance operations").
 @
@@ -73,7 +79,8 @@
 	.equ P_RESET_AT,   0x15c	@ progress value at which to reset the phone (0: never)
 	.equ P_PSHOLD,     0x160	@ PS_HOLD control register: writing 0 resets the phone
 	.equ P_WDT0,       0x164	@ apps watchdog (core 0): RST +0, EN +8, BARK +0x14, BITE +0x24
-	.equ P_END,        0x168
+	.equ P_FB,         0x168	@ framebuffer for the test picture (0: no test picture)
+	.equ P_END,        0x16c
 
 	.equ MAGIC,        0x444c4c43	@ "CLLD"
 
@@ -275,6 +282,10 @@ cpu0_phys:
 	b	halt
 10:	crumb	0x108
 
+	ldr	r0, [r4, #P_FB]
+	cmp	r0, #0
+	blne	display_test
+
 	mov	r0, #1			@ invalidate only: nothing cacheable was written since
 	mov	r1, #7
 	bl	dcache_setway
@@ -447,6 +458,164 @@ dcache_setway:
 	dsb
 	isb
 	bx	lr
+
+@ ---------------------------------------------------------------------------------
+@ Test picture on the panel (MMU off, physical addresses). r4 = parameter block.
+@ Clobbers r0-r3, r5-r12. Values: docs/hardware/display.md, tools/phase1/dsiprobe.py.
+@ ---------------------------------------------------------------------------------
+	.equ MMSS_CC_HI,   0x0400
+	.equ DSI1_HI,      0x0470
+	.equ MDP_HI,       0x0510
+	.equ MDP_RGB1_HI,  0x0514
+	.equ SMMU_MDP0_HI, 0x0750
+	.equ FB_W,         720
+	.equ FB_H,         720
+	.equ FB_STRIDE,    2944
+
+@ [rb + off] |= bits; clobbers r0, r1
+	.macro setbits rb, off, bits
+	ldr	r0, [\rb, #\off]
+	movw	r1, #(\bits & 0xffff)
+	movt	r1, #(\bits >> 16)
+	orr	r0, r0, r1
+	str	r0, [\rb, #\off]
+	.endm
+
+display_test:
+	mov	r12, lr
+	movw	r5, #0
+	movt	r5, #MMSS_CC_HI
+	ldr	r0, [r5, #0x190]	@ MDP power switch
+	tst	r0, #0x100
+	bne	1f
+	crumb	0xe03
+	bx	r12
+1:	setbits	r5, 0x008, ((1 << 9) | (1 << 10) | (1 << 15) | (1 << 18))	@ DSI, MDP, SMMU AHB
+	setbits	r5, 0x018, (1 << 23)	@ mdp_axi_clk
+	setbits	r5, 0x0c0, 0x25		@ mdp_clk
+	setbits	r5, 0x058, 0x40		@ mdp_vsync_clk
+	dsb
+	crumb	0x110
+
+	movw	r6, #0
+	movt	r6, #DSI1_HI
+	ldr	r0, [r6, #0x280]	@ PLL status
+	tst	r0, #1
+	bne	3f
+	adr	r7, dsi_pll_values	@ control 1-19
+	add	r8, r6, #0x204
+	mov	r9, #19
+2:	ldr	r0, [r7], #4
+	str	r0, [r8], #4
+	subs	r9, r9, #1
+	bne	2b
+	dsb
+	mov	r0, #1
+	str	r0, [r6, #0x200]	@ control 0: PLL on
+	dsb
+	movw	r9, #0
+	movt	r9, #0x0100
+21:	ldr	r0, [r6, #0x280]
+	tst	r0, #1
+	bne	3f
+	subs	r9, r9, #1
+	bne	21b
+	crumb	0xe04
+	bx	r12
+3:	crumb	0x111
+	setbits	r5, 0x130, 0x25		@ DSI pixel clock
+	setbits	r5, 0x04c, 0x05		@ DSI core clock
+	setbits	r5, 0x090, 0x05		@ DSI byte clock
+	setbits	r5, 0x0cc, 0x05		@ DSI escape clock
+	dsb
+
+	movw	r6, #0			@ MDP SMMU contexts 0 and 1 of both SMMUs: bypass
+	movt	r6, #SMMU_MDP0_HI
+	mov	r9, #2
+4:	ldr	r0, [r6]
+	bic	r0, r0, #1
+	str	r0, [r6]
+	add	r7, r6, #0x1000
+	ldr	r0, [r7]
+	bic	r0, r0, #1
+	str	r0, [r7]
+	add	r6, r6, #0x100000
+	subs	r9, r9, #1
+	bne	4b
+	dsb
+	crumb	0x112
+
+	ldr	r6, [r4, #P_FB]		@ four bands
+	adr	r7, band_colors
+	movw	r2, #FB_STRIDE
+	mov	r8, #0
+5:	mov	r0, #0
+	cmp	r8, #(FB_H / 4)
+	addhs	r0, r0, #1
+	cmp	r8, #(FB_H / 2)
+	addhs	r0, r0, #1
+	cmp	r8, #(3 * FB_H / 4)
+	addhs	r0, r0, #1
+	ldr	r1, [r7, r0, lsl #2]
+	mul	r3, r8, r2
+	add	r3, r6, r3
+	movw	r9, #FB_W
+6:	str	r1, [r3], #4
+	subs	r9, r9, #1
+	bne	6b
+	add	r8, r8, #1
+	cmp	r8, #FB_H
+	blo	5b
+	dsb
+
+	movw	r6, #0			@ pipe RGB1 on our buffer, BB10's format
+	movt	r6, #MDP_RGB1_HI
+	movw	r0, #FB_W
+	movt	r0, #FB_H
+	str	r0, [r6, #0x00]		@ source size
+	str	r0, [r6, #0x08]		@ destination size
+	mov	r0, #0
+	str	r0, [r6, #0x04]
+	str	r0, [r6, #0x0c]
+	ldr	r0, [r4, #P_FB]
+	str	r0, [r6, #0x10]		@ SRCP0
+	movw	r0, #FB_STRIDE
+	str	r0, [r6, #0x40]
+	movw	r0, #0x67ff
+	movt	r0, #0x0002
+	str	r0, [r6, #0x50]		@ format: 32 bpp, alpha, tight
+	movw	r0, #0x0001
+	movt	r0, #0x0302
+	str	r0, [r6, #0x54]		@ unpack: B, G, R, A
+	dsb
+
+	movw	r6, #0			@ send overlay 0 and wait for it
+	movt	r6, #MDP_HI
+	mov	r0, #1
+	str	r0, [r6, #0x58]		@ clear "overlay 0 done"
+	dsb
+	mov	r0, #0
+	str	r0, [r6, #0x04]		@ overlay 0 start
+	dsb
+	crumb	0x113
+	movw	r9, #0
+	movt	r9, #0x0100
+7:	ldr	r0, [r6, #0x54]
+	tst	r0, #1
+	bne	8f
+	subs	r9, r9, #1
+	bne	7b
+	crumb	0xe05
+	bx	r12
+8:	crumb	0x114
+	bx	r12
+
+	.balign 4
+dsi_pll_values:				@ DSI PLL control 1-19 while BB10's PLL runs
+	.word	0xd9, 0x71, 0xda, 0x00, 0x40, 0x03, 0x62, 0x41, 0x0f, 0x07
+	.word	0x00, 0x1a, 0x00, 0x00, 0x02, 0x00, 0x20, 0x00, 0x01
+band_colors:				@ 0xAARRGGBB: red, green, blue, white
+	.word	0xffff0000, 0xff00ff00, 0xff0000ff, 0xffffffff
 
 	.global code_end
 code_end:
