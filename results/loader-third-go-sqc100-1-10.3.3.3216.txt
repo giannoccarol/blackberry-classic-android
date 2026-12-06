@@ -1,0 +1,19 @@
+# Third real start of tools/loader (reset on purpose at 0x109, PS_HOLD then the apps
+# watchdog set to bite at once), Classic SQC100-1, OS 10.3.3.3216, 2026-12-06. Phone clock GMT.
+
+## go.log
+18:19:28 go.sh started; waiting for the USB cable to be unplugged
+18:21:17 USB unplugged: cable_type::None
+usbd_state::DEVICE_STATE_REMOVED
+18:21:26 screen on; starting the loader with --reset-at 0x109
+
+## after the restart
+pidin info: BootTime Dec 06 18:21:37 GMT (11 s after the loader started, boot loader and
+QNX start included): the reset came right away. Seen on the phone: restart about 10 s
+after the cable was pulled.
+(The reset history could not be read: /base/bin/__root answered "Operation not
+permitted" after this restart.)
+
+## second real start for comparison (reset at 0x109 through PS_HOLD only)
+18:12:36 loader started; QNX boot time 18:13:42; reset history: watchdog. Frozen picture
+for about a minute.

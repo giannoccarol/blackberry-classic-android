@@ -211,6 +211,14 @@ caches cleaned, MMU off); then either it stopped between 0x107 and 0x109 (copies
 sums, final invalidate) or PS_HOLD low does not reset the phone from there. The reset on
 purpose now also sets the apps watchdog to bite at once, after PS_HOLD.
 
+Third real start, same step, with the watchdog in the reset: the phone restarted about
+10 s after the cable was pulled, and QNX's boot time was 11 s after the loader started
+([results/loader-third-go-sqc100-1-10.3.3.3216.txt](../../results/loader-third-go-sqc100-1-10.3.3.3216.txt)).
+So **takeover.S works up to the jump**: both cores stopped, core 1 parked, caches handled,
+copies checked against their sums. PS_HOLD low does not reset the phone from this code;
+the watchdog does. What fails is after the jump: the kernel's decompressor, early boot,
+or later before the screen. Next: `classic_reset=map_io`, the first board file hook.
+
 ## Still to solve
 
 - An initramfs with a shell and the USB gadget.

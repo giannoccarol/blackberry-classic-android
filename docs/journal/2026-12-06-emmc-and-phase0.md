@@ -306,6 +306,14 @@ table, the root package files and the `deckard` installer package (read-only, ab
   in the copies or the final invalidate, or PS_HOLD does not reset from there. The reset on
   purpose now adds the watchdog set to bite at once.
 
+## Third real start: takeover.S reaches the jump
+
+- Reset at 0x109 with the watchdog: restart about 10 s after the cable was pulled, QNX boot
+  time 11 s after the loader started. The takeover works up to the jump; PS_HOLD alone
+  does not reset from there. The problem is in the kernel's start.
+- After that restart `/base/bin/__root` answered "Operation not permitted" (a normal
+  restart fixes it).
+
 ## Next
 
 - USB in the kernel (dummy clocks plus the real USB clocks, dummy regulators, cable state
