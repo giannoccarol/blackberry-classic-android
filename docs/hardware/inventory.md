@@ -9,7 +9,10 @@ Sources, all from the phase 0 copy (`tools/phase0/dump.sh`):
 - **args**: command lines of the running drivers (`pidin arg`);
 - **boot**: boot scripts and configs in `/proc/boot` (`ifs_variables.sh`, `ldo-classicrow.conf`,
   `led-classic.conf`, `classicrow.spf`);
-- **syspage**: QNX system page (`pidin syspage=hwinfo`).
+- **syspage**: QNX system page (`pidin syspage=hwinfo`);
+- **os**: OS configs read from the running phone (`/base/etc/system/config`: keypad, mtouch,
+  sensor and SlimPort configs; `/base/scripts`), and strings of the board HALs
+  (`tools/phase0/dump.sh config`).
 
 Labels follow [METHOD.md](../../METHOD.md): verified, inferred, unknown.
 
@@ -22,16 +25,16 @@ Labels follow [METHOD.md](../../METHOD.md): verified, inferred, unknown.
 | USB | ChipIdea HS controller, device and host | 0x12500000, IRQ 132; PHY tuning A=0x44 B=0x3B C=0x34 D=0x13 (Classic values) | args, boot | verified |
 | Debug UART | serial console of BB10 | GSBI9 UART-DM at 0x1A140000 | args, boot | verified |
 | Display | Innolux 720x720 LCD, part LCD-58807-001, panel ID 0x310F | MIPI DSI. The bootloader powers the panel and shows the splash; BB10 then skips the panel init | log | verified |
-| Backlight | LM3585 driver chip | bus **unknown** | log | verified (name) |
-| Touch | Synaptics (BB10 probes Atmel first) | I2C bus 2; reset GPIO 89, interrupt GPIO 67 | log | verified |
-| Keyboard | matrix on the PMIC keypad controller | config `keypad_bb35_classic.conf` (in the encrypted OS image, not yet read) | args | verified (driver) |
-| Trackpad | optical trackpad | **unknown** | | unknown |
-| Wi-Fi | Broadcom BCM4334 | SDIO (chip ID 0x16234334); which SDCC is **unknown** | log | verified |
+| Backlight | LM3585 driver chip | I2C, bus from the board info; the HAL falls back to bus 9 | log, os | verified (part); bus **inferred** 9 |
+| Touch | Synaptics (BB10 probes Atmel first) | I2C bus 11, address 0x67, 2492x2492 touch units for the 720x720 panel; reset GPIO 89, interrupt GPIO 67 | os, log | verified |
+| Keyboard | 6x8 matrix on the PMIC keypad controller | see [Keyboard](#keyboard) | os, args | verified |
+| Trackpad | optical trackpad, read by the keypad driver | I2C bus 2, address **unknown**; its settings use the "squal" and "shutter" registers of optical finger navigation sensors (part **inferred**: Avago/PixArt OFN family) | os | verified (bus) |
+| Wi-Fi | Broadcom BCM4334, BB10 driver `bcm_dhd` | SDIO (chip ID 0x16234334); which SDCC is **unknown**. Firmware `firmware_bcm4334.bin`, calibration ini taken from the phone's NVRAM, SAR table per device | log, os | verified |
 | Bluetooth | Broadcom BCM4334 | GSBI6 UART-DM at 0x16540000, IRQ 188; firmware `BCM_BCM4334_R044_Nevada.hcd` | args | verified |
-| Accelerometer | ST LIS3DSH | bus **unknown** | log | verified |
-| Magnetometer | Aichi AMI306R | bus **unknown** | log | verified |
-| Gyroscope | InvenSense MPU3050 | bus **unknown** | log | verified |
-| Light / proximity | Rohm BH1761 (an ISL29028 driver is also shipped) | bus **unknown** | log | verified |
+| Accelerometer | ST LIS3DSH | I2C bus 12, address 0x1D; interrupt GPIO **unknown** | os, log | verified |
+| Magnetometer | Aichi AMI306R | I2C bus 12, address 0x0E | os, log | verified |
+| Gyroscope | InvenSense MPU3050 (config also lists ST R3GD20 at 0x6A) | I2C bus 12, address 0x69 | os, log | verified |
+| Light / proximity | Rohm BH1761 (ISL29028 at 0x44 on board rev 4) | I2C bus 12, address 0x38 | os, log | verified |
 | Hall sensor | holster detection | **unknown** | log | verified |
 | NFC | chip at I2C address 0x76 | I2C bus 8 | log | verified; part **inferred** Broadcom BCM2079x (usual address 0x76) |
 | SlimPort | Analogix ANX7808 (video out over USB) | I2C bus 10 | log, args | verified |
@@ -44,6 +47,38 @@ Labels follow [METHOD.md](../../METHOD.md): verified, inferred, unknown.
 
 I2C buses opened by BB10: 2, 3, 4, 8, 9, 10, 11, 12 (log). The bus numbers are BB10's; how
 they map to MSM8960 GSBI blocks is **inferred** to be one to one, not checked.
+
+| BB10 bus | Devices |
+|---|---|
+| i2c2 | trackpad |
+| i2c8 | NFC (0x76) |
+| i2c9 | backlight LM3585 (inferred), listed for audio |
+| i2c10 | SlimPort ANX7808 |
+| i2c11 | touch, Synaptics 0x67 |
+| i2c12 | sensors: LIS3DSH 0x1D, AMI306R 0x0E, MPU3050 0x69, BH1761 0x38 |
+| i2c3, i2c4 | **unknown** |
+
+The sensor axes are not remapped in BB10's config (x, y, z as read).
+
+## Keyboard
+
+From `keypad_bb35_classic.conf`: a 6-row, 8-column matrix on the PMIC keypad controller.
+Values are USB HID usage codes, plus BlackBerry codes (0xf2xx) for the phone keys.
+
+| Row | C0 | C1 | C2 | C3 | C4 | C5 | C6 | C7 |
+|---|---|---|---|---|---|---|---|---|
+| 0 | H | U | J | N | Y | B | Enter | |
+| 1 | L | O | K | M | I | 4 ($) | Backspace | |
+| 2 | S | E | Left Shift | Z | D | X | P | |
+| 3 | G | R | F | C | T | V | Right Shift | |
+| 4 | W | Q | 0 | Space | Sym (0x71) | Alt | A | |
+| 5 | Trackpad click (0x77) | | Send | End | Menu | Back | | End |
+
+- Holding End for one second is Power. Alt + Right Shift + Backspace resets the phone.
+- A second matrix, for some keyboard languages, puts a function key (0x95) in place of
+  Right Shift.
+- The digits are printed on letter keys (W=1, E=2, R=3, S=4, D=5, F=6, Z=7, X=8, C=9, 0 on
+  its own key): BB10 handles that in software, the matrix only knows letters.
 
 ## Regulators and GPIOs from the boot configs
 
@@ -59,7 +94,7 @@ The file says it is written for board r085; the Classic reuses it.
 
 ## Still to find
 
-Trackpad part and bus, I2C buses of backlight and sensors, Wi-Fi SDCC, audio codec, front
-camera, keyboard matrix. Most of it is in configs inside the OS image (`/base/etc`,
-`/etc/system/config`), which is encrypted on the eMMC: the phase 0 copy of os0 shows a
-plain QNX6 superblock but no plain directory blocks. They can be read from the running phone.
+Trackpad part and address, backlight address, sensor interrupt GPIOs, Wi-Fi SDCC and its
+power/reset GPIOs, audio codec, front camera. They are not in the plain-text configs; the
+next sources are the board HALs and drivers copied by `dump.sh config` (disassembly) and
+BB10's board info library.

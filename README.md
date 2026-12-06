@@ -36,6 +36,8 @@ Measured on a Classic SQC100-1 with OS 10.3.3.3216:
 - Parts found so far (Synaptics touch, Broadcom BCM4334 Wi-Fi/BT, LIS3DSH, MPU3050, AMI306R,
   BH1761, OV8835, ANX7808, 720x720 Innolux DSI panel):
   [docs/hardware/inventory.md](docs/hardware/inventory.md).
+- The root helper is a system data package that BB10 mounts over `/base/bin` at boot; the
+  same mechanism is the candidate for the autostart hook: [docs/bb10-boot.md](docs/bb10-boot.md).
 - A root shell from the PC works over the Development Mode USB link, with a workaround for
   BB10 pathtrust: [docs/bb10-access.md](docs/bb10-access.md).
 

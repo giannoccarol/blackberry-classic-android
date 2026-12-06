@@ -13,12 +13,14 @@ Nothing on the phone changes, apart from script files copied to `/accounts/devus
 - [x] Copy of `/proc/boot`, process arguments, system page, `/dev`, system log
 - [x] Hardware inventory from the boot configs, driver arguments and system log
       ([hardware/inventory.md](hardware/inventory.md))
-- [ ] Missing board facts: trackpad, keyboard matrix, I2C buses of backlight and sensors,
-      Wi-Fi SDCC, audio codec. They are in configs inside the encrypted OS image, so they have
-      to be read from the running phone
+- [x] Board configs read from the running phone: keyboard matrix, touch, trackpad and
+      sensor buses and addresses
+- [ ] Still missing: trackpad and backlight addresses, sensor interrupt GPIOs, Wi-Fi SDCC
+      and GPIOs, audio codec (next source: disassembly of the board HALs)
 - [x] RAM map from the system page ([hardware/ram-map.md](hardware/ram-map.md))
-- [ ] How the root package starts at boot: where an early hook can go (needs the running
-      phone: the OS image is encrypted on the eMMC)
+- [x] How the root package starts at boot ([bb10-boot.md](bb10-boot.md)): system data
+      packages mounted over `/base` by the activator
+- [ ] Test a hook package that only writes to the log: install path, timing, pathtrust
 
 **Exit test:** backups verified, and `docs/hardware/` has a page per subsystem needed by
 phase 1 (display, keyboard, USB, PMIC, RAM map).

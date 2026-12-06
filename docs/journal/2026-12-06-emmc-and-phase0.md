@@ -74,8 +74,20 @@ Result:
 - The panel is powered by the bootloader and BB10 skips its init ("SPLASH screen is active"),
   which fits the plan of reusing the screen as BB10 leaves it.
 
+## Configs from the running phone
+
+`dump.sh config` copied `/base/etc`, `/base/scripts`, the board HALs and drivers, the mount
+table, the root package files and the `deckard` installer package (read-only, about 20 MB).
+
+- Keyboard: 6x8 matrix with HID codes, trackpad click in the matrix, trackpad on I2C bus 2.
+- Touch is on I2C bus 11 at 0x67. The first inventory said bus 2, from a power manager client
+  name in the log; the mtouch config is the better source, and the inventory is fixed.
+- All motion and light sensors are on I2C bus 12, with their addresses.
+- The root helper is a system data package with an rcfs image mounted over `/base/bin` by
+  the activator: [bb10-boot.md](../bb10-boot.md).
+
 ## Next
 
-- Read from the running phone, read-only: keyboard, touch and sensor configs, Wi-Fi driver
-  setup, display and backlight HAL parameters, and how the root package is started at boot.
+- Disassemble the board HALs for the addresses and GPIOs still missing.
+- Test a hook package that only writes to the log.
 - Check that crypto domain 0 files on user0 are plain sectors on uda0.

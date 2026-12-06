@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 # Phase 0: read-only copy of everything Android must never lose or must learn from.
 #
-#   tools/phase0/dump.sh OUTDIR [emmc] [boot] [info]
+#   tools/phase0/dump.sh OUTDIR [emmc] [boot] [info] [config]
 #
-# With no step names it runs all three.
+# With no step names it runs all four.
 #
 # Copies, from a rooted BlackBerry Classic running BB10:
 #   - every eMMC region before user0 (RIM partition table, nvram0, cal_work0, the unnamed gap
 #     with the write-protected groups, dmi0, os0, os1, radio0) and the two boot areas;
 #   - the boot image file system /proc/boot (board configs, drivers, HALs) as a tar;
-#   - process list with arguments, system page, /dev listing and the system log.
+#   - process list with arguments, system page, /dev listing and the system log;
+#   - the OS configs and scripts (/base/etc, /base/scripts), the board HALs and drivers, the
+#     mount table and the root package listing. The OS file system is encrypted on the eMMC,
+#     so these can only be read from the running phone.
 #
 # Only reads: dd from the /dev/emmc nodes, tar, cat, pidin, ls, slog2info. Each region is checked
 # with cksum on the phone and on the PC; a region that BB10 writes while we copy (nvram0,
@@ -19,9 +22,9 @@
 set -euo pipefail
 
 tools=$(cd "$(dirname "$0")/.." && pwd)
-out=${1:?usage: $0 OUTDIR [emmc] [boot] [info]}
+out=${1:?usage: $0 OUTDIR [emmc] [boot] [info] [config]}
 shift
-steps=${*:-emmc boot info}
+steps=${*:-emmc boot info config}
 mkdir -p "$out"
 cd "$out"
 
@@ -90,6 +93,30 @@ dump_info() {
   echo "slog2info" | root > slog2info.txt 2>&1
 }
 
+dump_config() {
+  log "copying /base/etc and /base/scripts"
+  echo 'cd / && /usr/bin/tar -cf - base/etc base/scripts' | root > base-etc-scripts.tar
+  log "base-etc-scripts.tar: $(tar -tf base-etc-scripts.tar | grep -vc '/$') entries"
+
+  log "copying board HALs and drivers"
+  echo 'cd / && /usr/bin/tar -cf - base/lib/dll/bkltHAL-classic.so base/lib/dll/bkltHAL-classicrow.so \
+    base/usr/lib/graphics/msm8960/displayHAL-classic.so base/usr/lib/graphics/msm8960/displayHAL-classicrow.so \
+    base/lib/libmtouch-synaptics.so.1 base/lib/dll/devnp-bcm4334.so base/lib/dll/devnp-bcm_dhd.so \
+    base/lib/dll/vib-8960.so base/bin/keypad-pm892x $(find base/lib/dll -name "sensor-*.so")' \
+    | root > board-bins.tar
+  log "board-bins.tar: $(tar -tf board-bins.tar | grep -vc '/$') files"
+
+  echo "df -k" | root > mounts.txt 2>&1
+  echo 'ls -lR /apps/sys.data.getroot.*; cd /apps/sys.data.getroot.* && for f in META-INF/MANIFEST.MF assets/links assets/perms; do echo "== $f"; cat $f; echo; done' \
+    | root > getroot-package.txt 2>&1
+
+  log "copying the system data activator (how sys.data packages are mounted at boot)"
+  echo 'cd / && /usr/bin/tar -cf - $(find base/usr/sbin -name "activator*" -o -name "sud*") base/usr/lib/python3.2/site-packages/deckard' \
+    | root > activator.tar
+  log "activator.tar: $(tar -tf activator.tar | grep -vc '/$') files"
+
+}
+
 log "phase 0 dump into $out: $steps"
 echo "uname -a" | root > uname.txt
 fail=0
@@ -98,6 +125,7 @@ for step in $steps; do
     emmc) dump_emmc ;;
     boot) dump_boot ;;
     info) dump_info ;;
+    config) dump_config ;;
     *) log "unknown step $step"; exit 2 ;;
   esac
 done
