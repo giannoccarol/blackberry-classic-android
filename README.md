@@ -3,63 +3,105 @@
 Goal: LineageOS 18.1 (Android 11) on the BlackBerry Classic SQC100, installed on the
 **internal eMMC** (no microSD), started automatically every time the phone is switched on.
 
-**Status: phase 0, research.** There is nothing to flash yet. Do not run anything from this
-repository on a phone you are not ready to lose.
+**Status: phase 1 (loader and kernel).** Phase 0 is done: backups, hardware map, root access
+from the PC, a working boot hook. There is nothing to flash and nothing for end users yet.
+Do not run anything from this repository on a phone you are not ready to lose.
 
 ## How it will work
 
 The bootloader of the Classic sits in the two eMMC boot areas, which are permanently
-write-protected in hardware, and it only starts a signed BB10. So BB10 always boots first.
-Android starts from there:
+write-protected, and it only starts a signed BB10. So BB10 always boots first, and Android
+starts from there:
 
 ```
 power on
   -> signed boot chain (unchanged)
   -> BB10, rooted
-  -> early hook: hold a key to stay in BB10, otherwise go on
-  -> loader: stops QNX and jumps into Linux 3.4
+  -> boot hook, ~64 s after power-on (working: a library proxy loaded by a BB10 service)
+  -> escape key: held = stay in BB10 (to do)
+  -> loader: stops QNX from an interrupt handler in SVC mode, jumps into Linux 3.4 (in progress)
   -> Android from image files kept in the user0 partition of the eMMC
 ```
 
-The escape key is part of the design: if Android breaks, the phone still reaches BB10 and the
-images can be fixed or removed from there.
+If Android breaks, the escape key still reaches BB10, and the images can be fixed or
+removed from there.
 
-## What we know
+## Where we are
 
-Measured on a Classic SQC100-1 with OS 10.3.3.3216:
+Measured on a Classic SQC100-1 (board rev 11) with OS 10.3.3.3216.
 
-- Only the eMMC boot areas and the boot configuration are permanently write-protected. The
-  user area has no permanent or power-on protection: nvram0, cal_work0, os0, os1, radio0 and
-  user0 are all writable, so a Linux kernel that can write the eMMC must be fenced in.
-  Details: [docs/hardware/emmc.md](docs/hardware/emmc.md).
-- RAM layout and modem carve-outs: [docs/hardware/ram-map.md](docs/hardware/ram-map.md).
-- Parts found so far (Synaptics touch, Broadcom BCM4334 Wi-Fi/BT, LIS3DSH, MPU3050, AMI306R,
-  BH1761, OV8835, ANX7808, 720x720 Innolux DSI panel):
-  [docs/hardware/inventory.md](docs/hardware/inventory.md).
-- The root helper is a system data package that BB10 mounts over `/base/bin` at boot; the
-  same mechanism is the candidate for the autostart hook: [docs/bb10-boot.md](docs/bb10-boot.md).
-- A root shell from the PC works over the Development Mode USB link, with a workaround for
-  BB10 pathtrust: [docs/bb10-access.md](docs/bb10-access.md).
+**Phase 0, done**
+
+- **eMMC**: only the boot areas and the boot configuration are permanently write-protected;
+  everything else (nvram0, cal_work0, os0, os1, radio0, user0) is writable, so the Linux
+  eMMC driver will need a write fence. [docs/hardware/emmc.md](docs/hardware/emmc.md)
+- **Backup**: every eMMC region outside user0, checksummed on the phone and on the PC, plus
+  the BB10 boot image, configs, drivers and libraries (kept private, never in git).
+  [tools/phase0/dump.sh](tools/phase0/dump.sh)
+- **RAM map**: 2 GiB, with the modem, audio DSP and TrustZone carve-outs.
+  [docs/hardware/ram-map.md](docs/hardware/ram-map.md)
+- **Hardware**: I2C bus and address of every declared part (touch, trackpad, backlight,
+  sensors, NFC, SlimPort, cameras, audio chip, fuel gauge), the keyboard matrix, 27 of 35
+  MSM GPIOs and 9 PMIC-side pins named from the bootloader's own table. Wi-Fi and Bluetooth
+  are a Broadcom BCM4334, not Qualcomm. [docs/hardware/inventory.md](docs/hardware/inventory.md)
+- **Root shell from the PC** over the Development Mode USB link, with the pathtrust
+  workaround. [docs/bb10-access.md](docs/bb10-access.md)
+- **Boot hook**: how this rooted ROM restarts root at every boot, why a system data package
+  is not a usable hook here, and our own hook: a forwarding `libslog2.so.1` proxy in
+  BlackBerry Blend's `native/lib`, loaded by its `Proxi` service 64 s after power-on, with
+  Blend still working. [docs/bb10-boot.md](docs/bb10-boot.md)
+
+**Phase 1, in progress**
+
+- From a process started by root: our own code runs, physical RAM is reachable, and an
+  interrupt handler of ours runs in the kernel's privileged SVC mode with the phone stable.
+  That is the base of the loader's final jump. [docs/phase1/loader.md](docs/phase1/loader.md)
+- Next: Linux 3.4 for MSM8960 on the PC (toolchain, config, a minimal Classic board file),
+  and the loader's remaining parts (second core, watchdogs, memory placement, MMU-off
+  trampoline).
 
 ## Phases
 
 | Phase | Work | Status |
 |---|---|---|
-| 0 | Read-only: eMMC backup, BB10 board configs, hardware facts | in progress |
-| 1 | Loader and kernel running from RAM: screen and USB shell, eMMC driver off | not started |
+| 0 | Read-only: eMMC backup, BB10 configs, hardware facts, root access, boot hook | done |
+| 1 | Loader and kernel running from RAM: screen and USB shell, eMMC driver off | in progress |
 | 2 | eMMC driver with a write whitelist, tested read-only first | not started |
 | 3 | Android images as files in user0, mapped with dm-linear | not started |
 | 4 | LineageOS 18.1 device tree `blackberry/classic` | not started |
 | 5 | Peripherals: Wi-Fi, audio, battery, sensors, BT, GPS, camera, modem last | not started |
-| 6 | Autostart hook with the escape key | not started |
+| 6 | Autostart from the hook, with the escape key | hook works; key to do |
 
-Exit tests and task lists: [docs/roadmap.md](docs/roadmap.md).
+Exit tests and task lists: [docs/roadmap.md](docs/roadmap.md). Day-by-day notes, failures
+included: [docs/journal/](docs/journal/).
+
+## Tools
+
+| Tool | What it does |
+|---|---|
+| `tools/q20-ssh.sh`, `tools/q20-root.sh` | SSH to the phone with the algorithms BB10's OpenSSH 6.2 accepts; root shell through the root helper |
+| `tools/emmcprobe/` | read-only eMMC probe: chip, EXT_CSD, write protection per group, partitions |
+| `tools/phase0/dump.sh` | phase 0 copy: eMMC regions, `/proc/boot`, configs, drivers, GPIO table |
+| `tools/analysis/` | read BB10 files on the PC: dynamic symbols of section-less ELFs, the per-board I2C table, the bootloader GPIO table, the GPIO IDs each driver asks for, string cross-references |
+| `tools/rcfs/rcfs.py` | read and build BB10 rcfs images |
+| `tools/hook/` | system data BAR builder, hook test material, generator and build script of the forwarding library proxy |
+| `tools/phase1/` | loader feasibility probes (privileges, CPU mode, interrupt handler in SVC mode) |
+
+Every tool that touches the phone says what it does in its first lines; probes are
+read-only unless their name or header says otherwise.
+
+## Requirements (to reproduce the research)
+
+- A BlackBerry Classic on BB10 10.3.3, rooted with a setup that provides `/base/bin/__root`
+  (`sys.data.getroot`) and the unsigned installer module.
+- Development Mode on (it switches itself off at every reboot).
+- On the PC: the BlackBerry Native SDK 10.3.1 host tools with Java 7 (`blackberry-connect`,
+  `qcc`, `ntoarmv7-objdump`), Python 3.
 
 ## How we work
 
 The rules (phone safety, evidence, what never goes into git) are in [METHOD.md](METHOD.md).
-Read them before contributing a tool or a finding. Day-by-day notes are in
-[docs/journal/](docs/journal/).
+Read them before contributing a tool or a finding.
 
 ## Layout
 
@@ -67,8 +109,10 @@ Read them before contributing a tool or a finding. Day-by-day notes are in
 METHOD.md            rules of the project
 docs/roadmap.md      phases, tasks, exit tests
 docs/hardware/       verified hardware facts, each with its source
+docs/bb10-*.md       BB10 access and boot internals
+docs/phase1/         loader and kernel work
 docs/journal/        dated lab notes, failures included
-tools/               scripts and probes (read-only unless the name says otherwise)
+tools/               scripts, probes and builders
 results/             raw tool output behind the facts in docs/ (no serial numbers)
 ```
 
