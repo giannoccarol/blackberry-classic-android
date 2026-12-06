@@ -6,6 +6,9 @@ Read-only helpers for the BB10 files copied in phase 0. They only parse files on
   from `/proc/boot`), so functions can be found for `objdump --start-address`.
 - `hwioconfig.py hwioconfig.bin [REV]`: the bootloader's GPIO table (ID -> pin) copied by
   `dump.sh hwio`, with the IDs we could name.
+- `gpioids.py [--strings N] FILE...`: every ID a driver passes to `gpio_get_id()` /
+  `pad_get_id()`, with the messages around the call. Works on `/base` files and on the
+  section-less files of `/proc/boot`.
 - `strxref.py FILE TEXT`: the code that builds the address of a string, to find the value a
   driver loads next to an error message (for example the ID passed to `gpio_get_id()`).
 - `boardinfo_i2c.py libgetboardinfo.so.1 BOARD [REV]`: the I2C devices BB10 declares for a

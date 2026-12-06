@@ -134,8 +134,25 @@ table, the root package files and the `deckard` installer package (read-only, ab
 - Fixed: the microSD "base" 0x12182000 from the system page is SDC3's BAM block; the
   controller is at 0x12180000.
 
+## Naming the pins
+
+- `tools/analysis/gpioids.py` decodes each PLT stub to its GOT slot and symbol, finds every
+  call to `gpio_get_id()` / `pad_get_id()`, the constant loaded into r0 (also through
+  `movw r6, #id; mov r0, r6`), and the strings built after the call. It reads the
+  section-less `/proc/boot` files too, from DT_JMPREL.
+- Checked against what was already known: trackpad, Bluetooth and Wi-Fi IDs come out the
+  same as by hand.
+- Named this way: NFC (interrupt 106, reset 72, wake 68), SlimPort bridge (interrupt 23,
+  cable detect 24, reset 39, power-down 107), USB host 5 V (19), USB over-current (35), camera
+  1.8 V (22), audio chip reset (2), JTAG detect (55), display panel line (97), and on the
+  PMIC side the side keys, power key, card and SIM detect, USB ID, USB power and the
+  backlight supply.
+- 8 MSM pin IDs are loaded by no copied driver. The sensor drivers take their pin ID from a
+  config structure, so the sensor and hall interrupts are probably there. `/base/lib` (103
+  MB) was copied too for this search; none of the 8 IDs is in it.
+
 ## Next
 
-- Name the remaining 21 GPIO IDs (sensors, NFC, hall, backlight supply).
+- Last 8 pin IDs: follow the sensor config structure, or read the pins' state on the phone.
 - Test a hook package that only writes to the log.
 - Check that crypto domain 0 files on user0 are plain sectors on uda0.

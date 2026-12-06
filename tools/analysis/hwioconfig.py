@@ -16,8 +16,8 @@ libhwio-msm8960.so.1, OS 10.3.3.3216).
   MSM TLMM, e.g. on the PMIC), revision range at +16/+17, ID at +19.
 - types 0 and 3: pad settings, not decoded yet.
 
-Drivers ask for a pin by ID. The names below were found in the drivers by the ID they load
-right before the error message that names the pin (tools/analysis/strxref.py).
+Drivers ask for a pin by ID. The names below come from the drivers: the ID each one passes
+and the messages around the call (tools/analysis/gpioids.py, tools/analysis/strxref.py).
 
     hwioconfig.py hwioconfig.bin [REV]
 """
@@ -26,21 +26,45 @@ import struct
 import sys
 
 NAMES = {
+    2: None,
+    9: "MUTE_KEY_N (mute key, PMIC)",
+    11: "NFC_INT (NFC interrupt)",
+    13: "NFC_RST (NFC reset)",
+    17: "VOL_DOWN_KEY_N (volume down, PMIC)",
+    18: "VOL_UP_KEY_N (volume up, PMIC)",
+    19: "KEY_POWER_BUF (power key, PMIC)",
+    20: "CAM_1V8_EN (camera 1.8 V)",
     21: "TSCRN_RST_N (touch reset)",
     22: "TSCRN_INT_N (touch interrupt)",
     88: "WLAN_EN (Wi-Fi enable)",
     89: "WLAN_INT_N (Wi-Fi interrupt)",
-    212: "ONM_RST_N (trackpad reset)",
-    213: "ONM_MOTION_N (trackpad motion)",
-    214: "ONM_SHDN (trackpad shutdown)",
     92: "SPARK_INT_N (audio chip interrupt)",
     93: "BT_EN (Bluetooth enable)",
     94: "BT_REQ_AP_WAKE (Bluetooth wakes the host)",
     95: "BT_WAKE_GPIO (host wakes Bluetooth)",
+    179: "SD card detect (PMIC)",
+    192: "display panel line, DSI shutdown (reset, inferred)",
+    212: "ONM_RST_N (trackpad reset)",
+    213: "ONM_MOTION_N (trackpad motion)",
+    214: "ONM_SHDN (trackpad shutdown)",
     215: "CAM_PWR_EN (camera power)",
+    250: "SPARK_RST_N (audio chip reset, inferred)",
+    252: "JTAG cable detect (inferred)",
     281: "SPARK_CLOCK (audio chip clock, pad ID)",
+    303: "SIM card detect (PMIC)",
+    394: "NFC_WAKE_N (NFC wake)",
+    404: "UCBRG_PWRDN (SlimPort power-down)",
+    417: "UCBRG_MYDP_DET (SlimPort cable detect)",
+    419: "UCBRG_INT (SlimPort interrupt)",
+    420: "UCBRG_RST_N (SlimPort reset)",
+    423: "USBIN_VALID (USB power present, PMIC)",
     429: "USB OTG supply enable (ldo config)",
+    433: "USB_HOST_PWR_EN (USB host 5 V)",
+    436: "usb_oc_pin (USB over-current)",
+    444: "PMIC_USB_ID (USB ID line, PMIC)",
+    451: "LMU_VDD_PWR_EN (backlight supply, PMIC)",
 }
+NAMES = {k: v for k, v in NAMES.items() if v}
 
 
 def sections(data):

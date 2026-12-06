@@ -44,8 +44,8 @@ Labels follow [METHOD.md](../../METHOD.md): verified, inferred, unknown.
 | Camera flash | | I2C bus 8, address 0x4A | boardinfo | verified (declared) |
 | "spark" | audio chip driven by the BB10 audio driver `deva-ctrl-msm` (codec, **inferred**); own regulator `spark_ldo` | I2C bus 9, address 0x40; interrupt GPIO 43; clock pad GPIO 52 | boardinfo, boot, hwioconfig | verified |
 | Hall sensor | holster detection | **unknown** | log | verified |
-| NFC | chip at I2C address 0x76 | I2C bus 8 | log | verified; part **inferred** Broadcom BCM2079x (usual address 0x76) |
-| SlimPort | Analogix ANX7808 (video out over USB) | I2C bus 10 | log, args | verified |
+| NFC | chip at I2C address 0x76 (BB10 driver `nfca3`) | I2C bus 8; interrupt GPIO 106, reset GPIO 72, wake GPIO 68 | log, hwioconfig | verified; part **inferred** Broadcom BCM2079x (usual address 0x76) |
+| SlimPort | Analogix ANX7808 (video out over USB) | I2C bus 10; interrupt GPIO 23, cable detect 24, reset 39, power-down 107 | log, args, hwioconfig | verified |
 | Rear camera | OmniVision OV8835 | I2C bus 4, address 0x36; camera power enable GPIO 78 | log, boardinfo, hwioconfig | verified |
 | Front camera | part **unknown** | I2C bus 4, address 0x07 | boardinfo | verified (declared) |
 | Vibrator | MSM8960 vibrator | BB10 driver `vib-8960` | args | verified |
@@ -76,76 +76,80 @@ BB10 drivers ask for a pin by a numeric ID with `gpio_get_id()`. The ID-to-pin t
 in any file: the bootloader leaves it in RAM (`hwioconfig`, 0x80281000), and `libhwio` maps
 it. `dump.sh hwio` copies that page through the keypad driver, which maps it
 (`/proc/PID/as`), and `tools/analysis/hwioconfig.py` decodes it. The page carries the
-ClassicROW HW ID; 35 IDs map to MSM pins on board rev 11. A second section has 13 records
-with values 0x1000xx, **inferred** to be PMIC pins.
+ClassicROW HW ID; 35 IDs map to MSM pins on board rev 11, and a second section maps 13 IDs
+to values 0x1000xx, pins on the PMIC side.
 
-Names come from the drivers: the ID they load right before the error message that names
-the pin (`tools/analysis/strxref.py`). Checked on the touch reset, whose ID 21 gives GPIO 89,
-the value BB10 logs.
+`tools/analysis/gpioids.py` lists the ID every driver passes, with the messages around the
+call; that gives the names. Cross-checks: touch reset ID 21 = GPIO 89 and Wi-Fi IDs 88/89 =
+GPIO 79/42, the values BB10 logs; ID 429 = GPIO 98, the USB OTG pin of the regulator config.
 
-| GPIO | Name in BB10 | Use | Source | Label |
+### MSM pins (board rev 11)
+
+| GPIO | Name in BB10 | Use | Driver | Label |
 |---|---|---|---|---|
-| 7 | ONM_MOTION_N | trackpad motion interrupt | hwioconfig + keypad driver | verified |
-| 11 | ONM_SHDN | trackpad shutdown | hwioconfig + keypad driver | verified |
-| 18 | ONM_RST_N | trackpad reset | hwioconfig + keypad driver | verified |
-| 42 | WLAN_INT_N | Wi-Fi interrupt | log, hwioconfig | verified |
-| 67 | TSCRN_INT_N | touch interrupt | log, hwioconfig | verified |
-| 79 | WLAN_EN | Wi-Fi enable | log, hwioconfig | verified |
-| 89 | TSCRN_RST_N | touch reset | log, hwioconfig + touch driver | verified |
-| 98 | | USB OTG supply enable | ldo config, hwioconfig (ID 429) | verified |
-| 15 | BT_REQ_AP_WAKE | Bluetooth wakes the host | hwioconfig + bt-bcm.so | verified |
-| 38 | BT_WAKE_GPIO | host wakes Bluetooth | hwioconfig + bt-bcm.so | verified |
-| 43 | SPARK_INT_N | audio chip interrupt | hwioconfig + deva-ctrl-msm.so | verified |
-| 52 | SPARK_CLOCK | audio chip clock (pad ID 281) | hwioconfig + deva-ctrl-msm.so | inferred |
-| 78 | CAM_PWR_EN | camera power enable | hwioconfig + camera2-qcom | verified |
-| 80 | BT_EN | Bluetooth enable | hwioconfig + bt-bcm.so | verified |
+| 2 | SPARK_RST_N | audio chip reset | deva-ctrl-msm.so | inferred (from its messages) |
+| 7 | ONM_MOTION_N | trackpad motion interrupt | keypad-pm892x | verified |
+| 11 | ONM_SHDN | trackpad shutdown | keypad-pm892x | verified |
+| 15 | BT_REQ_AP_WAKE | Bluetooth wakes the host | bt-bcm.so | verified |
+| 18 | ONM_RST_N | trackpad reset | keypad-pm892x | verified |
+| 19 | USB_HOST_PWR_EN | USB host 5 V enable (rev 4+) | libpowusb.so.1 | verified |
+| 22 | CAM_1V8_EN | camera 1.8 V enable (rev 3+) | camera2-qcom | verified |
+| 23 | UCBRG_INT | SlimPort bridge interrupt (rev 3+) | mydp_mgr | verified |
+| 24 | UCBRG_MYDP_DET | SlimPort cable detect (rev 3+) | mydp_mgr | verified |
+| 35 | (usb_oc_pin) | USB over-current (rev 6+) | usbmgr | verified |
+| 38 | BT_WAKE_GPIO | host wakes Bluetooth (rev 3+) | bt-bcm.so | verified |
+| 39 | UCBRG_RST_N | SlimPort bridge reset (rev 3+) | mydp_mgr | verified |
+| 42 | WLAN_INT_N | Wi-Fi interrupt | bcm_dhd, log | verified |
+| 43 | SPARK_INT_N | audio chip interrupt | deva-ctrl-msm.so | verified |
+| 52 | SPARK_CLOCK | audio chip clock (pad ID 281) | deva-ctrl-msm.so | inferred |
+| 55 | | JTAG cable detect | stp-handler-hwcfg.so | inferred (from its messages) |
+| 67 | TSCRN_INT_N | touch interrupt | mtouch synaptics, log | verified |
+| 68 | NFC_WAKE_N | NFC wake (rev 3+) | nfca3_nfa.so | verified |
+| 72 | NFC_RST | NFC reset (rev 5+) | nfca3_nfa.so | verified |
+| 78 | CAM_PWR_EN | camera power enable | camera2-qcom | verified |
+| 79 | WLAN_EN | Wi-Fi enable | bcm_dhd, log | verified |
+| 80 | BT_EN | Bluetooth enable | bt-bcm.so | verified |
+| 89 | TSCRN_RST_N | touch reset | mtouch synaptics, log | verified |
+| 97 | | display panel line, driven on DSI shutdown (reset, **inferred**) | displayHAL-classic.so | verified (user) |
+| 98 | | USB OTG supply enable (rev 3+) | ldo config | verified |
+| 106 | NFC_INT | NFC interrupt | nfca3_nfa.so | verified |
+| 107 | UCBRG_PWRDN | SlimPort bridge power-down (rev 3+) | mydp_mgr | verified |
 
-Some IDs that drivers ask for are not in the Classic's table: the camera's CAM_1V2_EN (195),
-CAM_RST_N (34) and ISP_INT_N (10), and the audio chip's SPARK_POWER (282, present only for
-other board revisions). On this board those signals are absent or driven another way.
+Not named yet (ID -> GPIO): 15->10, 23->58, 48->76, 58->69, 162->53, 210->0, 434->3,
+435->91. No copied driver loads these IDs as constants. The sensor drivers take their pin
+ID from a config structure, not a constant, so the sensor and hall-sensor interrupts are
+probably among them; the rest may belong to code not copied (`/base/usr/lib`, radio).
 
-Pins the board declares but whose user we have not named yet (ID -> GPIO): 11->106,
-13->72, 15->10, 20->22, 23->58, 48->76, 58->69, 162->53, 192->97, 210->0, 250->2, 252->55,
-394->68, 404->107, 417->24, 419->23, 420->39, 433->19, 434->3, 435->91, 436->35. The hall sensor (`PROX_SW_N`) and the backlight
-supply (`LMU_VDD_PWR_EN`) are among them; their drivers load the ID in a way the script
-does not follow yet.
+### PMIC-side pins
 
-The sensor axes are not remapped in BB10's config (x, y, z as read).
+| ID | Value | Name in BB10 | Use | Driver |
+|---|---|---|---|---|
+| 9 | 0x100089 | MUTE_KEY_N | mute key | buttons |
+| 17 | 0x10007d | VOL_DOWN_KEY_N | volume down key | buttons |
+| 18 | 0x10006e | VOL_UP_KEY_N | volume up key | buttons |
+| 19 | 0x10002d | KEY_POWER_BUF / KEY_POWER_OFF | power key | buttons, fakeoff, reset-cause |
+| 179 | 0x100084 | | microSD card detect | devb-sdmmc-rim-msmsdcc |
+| 303 | 0x10008a | | SIM card detect (rev 4+) | stp-handler-sim.so |
+| 423 | 0x100000 | USBIN_VALID | USB power present | libpowusb.so.1 |
+| 444 | 0x10002e | PMIC_USB_ID | USB ID line (rev 5+) | libpowusb.so.1, mydp_mgr |
+| 451 | 0x100078 | LMU_VDD_PWR_EN | backlight driver supply | bkltHAL-classic.so |
 
-## Keyboard
+BB10's regulator config names value 0x10007B "PMIC_GPIO_19". If the values are 0x100068 + n
+for PMIC GPIO n (**inferred**), the keys are PMIC GPIOs 6 (volume up), 21 (volume down) and
+33 (mute), card detect is 28, SIM detect 34 and the backlight supply 16; 0x10002d, 0x10002e
+and 0x100000 are outside that range (other PMIC inputs). Still unnamed: IDs 211 (0x100066)
+and two entries with ID 0 (0x10007b, the `ucbrg` supply, and 0x100085).
 
-From `keypad_bb35_classic.conf`: a 6-row, 8-column matrix on the PMIC keypad controller.
-Values are USB HID usage codes, plus BlackBerry codes (0xf2xx) for the phone keys.
+### Asked for, but not on this board
 
-| Row | C0 | C1 | C2 | C3 | C4 | C5 | C6 | C7 |
-|---|---|---|---|---|---|---|---|---|
-| 0 | H | U | J | N | Y | B | Enter | |
-| 1 | L | O | K | M | I | 4 ($) | Backspace | |
-| 2 | S | E | Left Shift | Z | D | X | P | |
-| 3 | G | R | F | C | T | V | Right Shift | |
-| 4 | W | Q | 0 | Space | Sym (0x71) | Alt | A | |
-| 5 | Trackpad click (0x77) | | Send | End | Menu | Back | | End |
-
-- Holding End for one second is Power. Alt + Right Shift + Backspace resets the phone.
-- A second matrix, for some keyboard languages, puts a function key (0x95) in place of
-  Right Shift.
-- The digits are printed on letter keys (W=1, E=2, R=3, S=4, D=5, F=6, Z=7, X=8, C=9, 0 on
-  its own key): BB10 handles that in software, the matrix only knows letters.
-
-## Regulators and GPIOs from the boot configs
-
-`ldo-classicrow.conf` names the regulator users of the board (camera, codec, display, DSI,
-eMMC, NFC, SD, sensors, SIM, touch, USB, temperature sensor, flash, antenna tuner) and keeps
-these on at boot: sensor, temperature sensor, HFPLL, memory, HKADC, touch, display, DSI and
-antenna tuner (`paratek_ctrl`). It also maps:
-
-- MSM GPIO 98: USB OTG supply enable;
-- PMIC GPIO 19: `ucbrg` supply.
-
-The file says it is written for board r085; the Classic reuses it.
+Drivers also ask for IDs that the Classic's table does not have: camera CAM_1V2_EN (195),
+CAM_RST_N (34), ISP_INT_N (10); audio SPARK_POWER (282); SlimPort SLIMPORT_3V3_EN (446);
+wireless charging WCHG_EN_N (418); CAM_BB_INT (161); DISP_1V8_EN (432) and TP_1V8_EN (171)
+from the touch driver; USB ID TX/RX (248/249, only on other revisions); a second Wi-Fi
+interrupt (422). On this board those signals are absent or driven another way.
 
 ## Still to find
 
-Names of the remaining 21 GPIO IDs (sensor, NFC, hall and backlight-supply pins are among
-them; their drivers do not name the pin next to the call); confirmation of SDCC4 for Wi-Fi;
-part numbers of the trackpad, front camera, fuel gauge and the "spark" audio chip.
+Names of the last 8 MSM pin IDs (sensor and hall interrupts are probably among them);
+confirmation of SDCC4 for Wi-Fi; part numbers of the trackpad, front camera, fuel gauge and
+the "spark" audio chip.

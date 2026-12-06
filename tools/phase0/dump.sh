@@ -15,8 +15,8 @@
 #     QNX6 from the os0 copy (compressed, maybe encrypted), so these come from the running phone;
 #   - the bootloader's GPIO table (`hwioconfig` RAM page), read through the address space of a
 #     driver that maps it (/proc/PID/as), since the phone's dd cannot seek past 2 GiB in /dev/mem;
-#   - the OS drivers and services (/base/bin, /base/sbin, /base/lib/dll, /base/usr/sbin) and
-#     the SDIO library, to read the GPIO IDs and bus choices the drivers make. About 65 MB.
+#   - the OS drivers, services and libraries (/base/bin, /base/sbin, /base/lib, /base/usr/sbin),
+#     to read the GPIO IDs and bus choices the drivers make. About 150 MB.
 #
 # Only reads: dd from the /dev/emmc nodes, tar, cat, pidin, ls, slog2info. Each region is checked
 # with cksum on the phone and on the PC; a region that BB10 writes while we copy (nvram0,
@@ -138,8 +138,8 @@ dump_hwio() {
 }
 
 dump_drivers() {
-  log "copying /base/bin, /base/sbin, /base/lib/dll, /base/usr/sbin and libsdio-msm8960.so"
-  echo 'cd / && /usr/bin/tar -cf - base/bin base/sbin base/lib/dll base/usr/sbin base/lib/libsdio-msm8960.so' \
+  log "copying /base/bin, /base/sbin, /base/lib, /base/usr/sbin"
+  echo 'cd / && /usr/bin/tar -cf - base/bin base/sbin base/lib base/usr/sbin' \
     | root > drivers.tar
   log "drivers.tar: $(tar -tf drivers.tar | grep -vc '/$') entries, $(stat -c %s drivers.tar) bytes"
 }
