@@ -162,9 +162,21 @@ table, the root package files and the `deckard` installer package (read-only, ab
   `sys.data.getroot`'s, but can run them from the activator's mount. The package route
   remains the way in.
 
+## Hook test, step 3 (stopped)
+
+- The official installer route works (unsigned module enabled by the root), once the job
+  file is created with `umask 000`.
+- Installing `sys.data.hooktest` with a mount on `/base/bin` unmounted
+  `sys.data.getroot`: root lost. devuser cannot write installer jobs, so it cannot put
+  root back; Term49's `install.sh` can. A copy of the recovery folder made while trying
+  was deleted again so that `install.sh` finds the state it expects.
+- Still untested: whether root may run `nvutil` from the installer's mount, and whether
+  the package is mounted at boot.
+
 ## Next
 
-- Step 3: register a test package like `sys.data.getroot`, reboot, check the log.
+- Restore root with Term49, uninstall `sys.data.hooktest`.
+- Choose a hook that does not share a mount point with another package.
 - Last 8 pin IDs: follow the sensor config structure, or read the pins' state on the phone.
 - Test a hook package that only writes to the log.
 - Check that crypto domain 0 files on user0 are plain sectors on uda0.

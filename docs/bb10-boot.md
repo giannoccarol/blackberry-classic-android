@@ -99,8 +99,27 @@ buffer size".
      So pathtrust trusts the activator's mount, not the file: a package mounted by the
      activator at boot should be allowed to run (**inferred** from that precedent).
    Everything was unmounted afterwards.
-3. On the phone, persistent: register a test package the way `sys.data.getroot` is
-   registered, reboot, look for its line in the log, remove it.
+3. **Started, 2026-12-06, stopped with root lost.**
+   - The installer accepts unsigned BARs here: `/var/etc/system/config/sud.cfg` says
+     `[installer] module = unsigned` (written when the phone was rooted). A job file in
+     `/pps/system/installer/upd/current/` with `action::install` and
+     `package_location::BAR` installs it; the file must be writable by the installer
+     (`umask 000`), or the job fails with "Permission denied". devuser cannot create jobs.
+   - `tools/hook/sysdata_bar.py` built `sys.data.hooktest` (mount on `/base/bin`); the
+     installer reported `result::success` and mounted it at once.
+   - **It replaced `sys.data.getroot`'s mount on `/base/bin` instead of adding to it**:
+     `nvutil` appeared, `__root` and `g_nto` disappeared, root was gone. Lesson: a package
+     must not mount where another package mounts.
+
+## How root works on this ROM (found during step 3)
+
+Root is not kept mounted across boots. Term49 runs `/var/rootdata/install.sh` with its
+own app user, which may write installer jobs. The script copies `/var/android/recovery`
+(an unpacked `sys.data.getroot`) to `/var/android/getroot` and installs it with
+`action::install_apk`, waits for `/base/bin/g_nto`, does some Android-runtime steps, and
+installs and removes `sys.data.roottrigger` (an empty rcfs mounted on
+`/var/root_trigger`). Log in `/tmp/root_install.log`. Opening Term49 therefore restores
+root after a mistake like the one above.
 
 ## Unknown
 
