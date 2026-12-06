@@ -11,8 +11,17 @@
   confirmed when Android boots).
 - Its LineageOS 18.1 device tree (`android_device_sony_blue-common`) uses the
   `hardware/qcom-caf/msm8960` HALs we already have.
-- Local clone (shallow, for now): `projects/android_kernel_blackberry_msm8960` in the
-  workspace. A fork with full history will be published when there are Classic changes.
+- Local clone (shallow, for now) in the LineageOS 18.1 tree as `kernel/blackberry/msm8960`,
+  where the Android build will want it; the workspace has a link to it. A fork with full
+  history will be published when there are Classic changes.
+
+## Build (verified 2026-12-06)
+
+`tools/phase1/build-kernel.sh blue_tsubasa_defconfig OUTDIR` builds the Xperia V
+configuration with the tree's GCC 4.9 (`arm-linux-androideabi-4.9`): zImage of 5 MB, no
+errors. Two host fixes are needed and built into the script: the tree must not sit in a path
+with spaces (kbuild fails on the workspace's own path), and `scripts/gcc-wrapper.py` is
+Python 2, so `CC` is passed directly.
 
 ## Rejected: our MSM8974 Lumia tree
 
