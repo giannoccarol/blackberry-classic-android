@@ -8,6 +8,9 @@ People and projects whose work this repository uses or builds on.
   (Apache License 2.0), used in `tools/emmcprobe/`.
 - **bb10root/bb10tools**: the copy of that header we read.
   [github.com/bb10root/bb10tools](https://github.com/bb10root/bb10tools)
+- **bb10root/bb10mt** (GPL-3.0): how rooted BB10 builds and installs system data packages,
+  and the rcfs format, read from `ubarutils.pas` and `rcfs.pas`. Basis of the hook plan in
+  `docs/bb10-boot.md`. [github.com/bb10root/bb10mt](https://github.com/bb10root/bb10mt)
 - **BlackBerry Native SDK 10.3.1** (host tools 10.3.1.12): `blackberry-connect` for the
   Development Mode SSH link, `qcc` to derive the devctl numbers.
 

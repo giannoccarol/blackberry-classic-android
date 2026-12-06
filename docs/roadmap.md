@@ -24,7 +24,10 @@ Nothing on the phone changes, apart from script files copied to `/accounts/devus
 - [x] RAM map from the system page ([hardware/ram-map.md](hardware/ram-map.md))
 - [x] How the root package starts at boot ([bb10-boot.md](bb10-boot.md)): system data
       packages mounted over `/base` by the activator
-- [ ] Test a hook package that only writes to the log: install path, timing, pathtrust
+- [x] Hook point found: `carriermgr` runs `/base/bin/nvutil` if present, and it is absent
+- [ ] rcfs writer on the PC, checked against `sys.data.getroot`'s image
+- [ ] Runtime test: mount the test image by hand, run it as root, unmount
+- [ ] Persistent test: install the test package, reboot, check the log, remove it
 
 **Exit test:** backups verified, and `docs/hardware/` has a page per subsystem needed by
 phase 1 (display, keyboard, USB, PMIC, RAM map).
