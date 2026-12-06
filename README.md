@@ -56,9 +56,11 @@ Measured on a Classic SQC100-1 (board rev 11) with OS 10.3.3.3216.
 - From a process started by root: our own code runs, physical RAM is reachable, and an
   interrupt handler of ours runs in the kernel's privileged SVC mode with the phone stable.
   That is the base of the loader's final jump. [docs/phase1/loader.md](docs/phase1/loader.md)
-- Next: Linux 3.4 for MSM8960 on the PC (toolchain, config, a minimal Classic board file),
-  and the loader's remaining parts (second core, watchdogs, memory placement, MMU-off
-  trampoline).
+- Linux 3.4 for the Classic builds on the PC: LineageOS's kernel for Sony's MSM8960 phones,
+  with a minimal Classic board file and simplefb to show the screen BB10 leaves on. Not run
+  on the phone yet. [docs/phase1/kernel.md](docs/phase1/kernel.md)
+- Next: read the display parameters BB10 uses (screen on, read-only), and the loader's
+  remaining parts (second core, watchdogs, memory placement, MMU-off trampoline).
 
 ## Phases
 
@@ -85,7 +87,7 @@ included: [docs/journal/](docs/journal/).
 | `tools/analysis/` | read BB10 files on the PC: dynamic symbols of section-less ELFs, the per-board I2C table, the bootloader GPIO table, the GPIO IDs each driver asks for, string cross-references |
 | `tools/rcfs/rcfs.py` | read and build BB10 rcfs images |
 | `tools/hook/` | system data BAR builder, hook test material, generator and build script of the forwarding library proxy |
-| `tools/phase1/` | loader feasibility probes (privileges, CPU mode, interrupt handler in SVC mode) |
+| `tools/phase1/` | loader feasibility probes (privileges, CPU mode, interrupt handler in SVC mode), display register probe, kernel build script |
 
 Every tool that touches the phone says what it does in its first lines; probes are
 read-only unless their name or header says otherwise.

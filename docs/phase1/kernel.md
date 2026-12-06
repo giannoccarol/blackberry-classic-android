@@ -23,6 +23,38 @@ errors. Two host fixes are needed and built into the script: the tree must not s
 with spaces (kbuild fails on the workspace's own path), and `scripts/gcc-wrapper.py` is
 Python 2, so `CC` is passed directly.
 
+## Classic board (branch `classic`, built 2026-12-06)
+
+Two commits on top of the LineageOS tree, local for now (published with the fork):
+
+- `drivers/video/simplefb.c`: the upstream simple-framebuffer driver, as already backported
+  to our MSM8974 Lumia tree, plus platform data (`include/linux/platform_data/simplefb.h`)
+  because this kernel has no device tree. Optionally follows a scanout register, for a
+  display engine that moves its buffer.
+- `arch/arm/mach-msm/board-classic.c`, machine `BLACKBERRY_CLASSIC`, number 3396 (the one
+  Sony's blue boards already use in this tree; the loader passes it in r1, with ATAGS in r2).
+  It maps the MSM8960 I/O, starts the GIC, MPM and timer, and registers simplefb only if the
+  command line has
+
+  ```
+  classicfb=<phys>,<width>x<height>,<stride>,<format>[,<scanout reg>]
+  ```
+
+  No clocks, regulators, PMIC or eMMC. smem is at 0x80000000, as on the reference boards
+  ([hardware/ram-map.md](../hardware/ram-map.md)).
+- `arch/arm/configs/classic_defconfig`: blue_tsubasa with the Classic machine instead of
+  Sony's, simplefb, framebuffer console with the 8x16 font, and MMC off (no eMMC driver until
+  phase 2). Also off, because they need data from Sony's board file: the camera stack (Sony
+  sensors; its VPE driver does not build without the Sony camera driver) and the PM8921 BMS.
+
+`tools/phase1/build-kernel.sh classic_defconfig OUTDIR` gives a 4.9 MB zImage with one
+machine record, no warnings in the new files. Nothing has run on the phone yet.
+
+The `classicfb=` values come from the registers of the display engine while BB10 shows a
+picture: `tools/phase1/fbprobe.sh` reads the MDP4 pipes, overlay and DMA_P, read-only, and
+only if the system log says the screen is on (reading a block whose clock is off can hang
+the bus).
+
 ## Rejected: our MSM8974 Lumia tree
 
 `lumia-msm8974/android_kernel_nokia_msm8974` (3.4.113, lineage-18.1-martini) still has the

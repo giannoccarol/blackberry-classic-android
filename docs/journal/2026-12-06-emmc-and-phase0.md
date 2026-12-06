@@ -222,11 +222,21 @@ table, the root package files and the `deckard` installer package (read-only, ab
   - https://github.com/BBAndroids, https://github.com/bb10root/playbook-linux,
     https://github.com/jarocks/samsung-ams309pw
 
+## Classic kernel
+
+- `classic` branch of the kernel: simplefb with platform data, `board-classic.c`,
+  `classic_defconfig`; zImage builds ([phase1/kernel.md](../phase1/kernel.md)).
+- Build fixes on the way: smem address defined in the board file (0x80000000, as on blue),
+  a console font chosen, and three Sony parts left out because they link against data in
+  Sony's board file (camera sensors, VPE, PM8921 BMS).
+- `tools/phase1/fbprobe.sh` written; its first run, with the screen off, stopped as intended
+  without touching the display registers.
+
 ## Next
 
-- Build the Sony kernel, then a minimal Classic board file (simplefb, initramfs).
+- Read the display registers with the screen on (`tools/phase1/fbprobe.sh`), fill in
+  `classicfb=`.
+- Loader: second core, watchdogs, memory placement, MMU-off trampoline.
 - Hook action: wait for root, start the loader, escape key.
-- Last 8 pin IDs.
 - Last 8 pin IDs: follow the sensor config structure, or read the pins' state on the phone.
-- Test a hook package that only writes to the log.
 - Check that crypto domain 0 files on user0 are plain sectors on uda0.

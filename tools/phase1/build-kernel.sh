@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Build the Classic's Linux 3.4 kernel (LineageOS android_kernel_sony_msm8x60 base).
 #
-#   tools/phase1/build-kernel.sh DEFCONFIG [OUTDIR]       e.g. blue_tsubasa_defconfig
+#   LOS_TREE=/path/to/los18 tools/phase1/build-kernel.sh DEFCONFIG [OUTDIR]
+#       DEFCONFIG: classic_defconfig (branch classic), or blue_tsubasa_defconfig for the base
 #
-#   KERNEL_SRC  kernel tree (default: the LineageOS 18.1 tree, kernel/blackberry/msm8960)
+#   LOS_TREE    LineageOS 18.1 source tree (needed unless KERNEL_SRC and TOOLCHAIN are set)
+#   KERNEL_SRC  kernel tree (default: $LOS_TREE/kernel/blackberry/msm8960)
 #   TOOLCHAIN   cross prefix (default: prebuilts arm-linux-androideabi-4.9 of that tree)
 #
 # Two things the modern host needs:
@@ -11,7 +13,8 @@
 #  - scripts/gcc-wrapper.py is Python 2, so CC is passed directly instead of through it,
 #    and HOSTCFLAGS=-fcommon lets the 3.4 host tools build with a recent gcc.
 set -euo pipefail
-LOS=${LOS_TREE:-/home/lorenzo/Documenti/Projects/Jail/930/los18}
+LOS=${LOS_TREE:-}
+[ -n "$LOS" ] || [ -n "${KERNEL_SRC:-}" -a -n "${TOOLCHAIN:-}" ] || { echo "set LOS_TREE (or KERNEL_SRC and TOOLCHAIN)" >&2; exit 2; }
 SRC=${KERNEL_SRC:-$LOS/kernel/blackberry/msm8960}
 TC=${TOOLCHAIN:-$LOS/prebuilts/gcc/linux-x86/arm/arm-linux-androideabi-4.9/bin/arm-linux-androideabi-}
 CFG=${1:?usage: $0 DEFCONFIG [OUTDIR]}
