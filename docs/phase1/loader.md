@@ -76,11 +76,20 @@ from identity-mapped code, and jump to the kernel.
 Plan for core 1: point an unused device interrupt at core 1 and attach our handler to it;
 core 1 then enters our code in SVC mode, like core 0 does with the clock interrupt, and
 can be parked there (MMU off, waiting on a flag in reserved memory) right before core 0
-jumps. Test: `tools/phase1/cpu1isr.py` (writes one GIC target byte and one pending bit).
+jumps.
+
+**Tested** with `tools/phase1/cpu1isr.py`, raw output in
+[results/cpu1isr-sqc100-1-10.3.3.3216.txt](../../results/cpu1isr-sqc100-1-10.3.3.3216.txt):
+GIC interrupt 47 (edge-triggered, non-secure group, free on the Classic) pointed at core 1
+and made pending runs our handler **on core 1**. One more call came on core 0 right when
+the handler was attached, before the interrupt was pointed at core 1: an old edge latched
+on the unused line, delivered as soon as QNX enabled it. So the parking handler must check
+the core number (MPIDR) and return at once on core 0. QNX ran on normally after both runs.
 
 ## Still to solve
 
-- The second core: park it through an interrupt routed to it (above), not yet tested.
+- The second core: we can run our code on it (above); the parking code itself (MMU off,
+  waiting on a flag) is still to write.
 - Watchdogs: see above; the AP watchdog's state is unknown until the first loader test.
 - Where the kernel and initramfs go: physical memory free of QNX and of the modem, audio
   and TrustZone areas ([ram-map.md](../hardware/ram-map.md)).

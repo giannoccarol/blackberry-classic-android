@@ -1,0 +1,16 @@
+# tools/phase1/cpu1isr.py, Classic SQC100-1, OS 10.3.3.3216, 2026-12-06 (about 17:10 GMT)
+
+## first run (counting handler)
+IRQ 47 before: target 0x1, enabled 0, group register bit 0
+target written 0x02, reads 0x2
+target restored to 0x1; handler calls per core: [1, 1, 0, 0]
+
+## second run (handler also records the order of calls; GIC state at each step)
+IRQ 47 before: target 0x1, enabled 0, group register bit 0
+target written 0x02, reads 0x2
+after attach: pending 0 active 0 edge; calls per core [1, 0, 0, 0], order: core 0 last #1, core 1 last #0
+50 ms after pending: pending 0 active 0 edge; calls per core [1, 1, 0, 0], order: core 0 last #1, core 1 last #2
+target restored to 0x1, 50 ms later: pending 0 active 0 edge; calls per core [1, 1, 0, 0], order: core 0 last #1, core 1 last #2
+detached: pending 0 active 0 edge; calls per core [1, 1, 0, 0], order: core 0 last #1, core 1 last #2
+
+# QNX kept running normally after both runs; no interrupt errors in the system log.
