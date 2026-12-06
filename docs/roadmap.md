@@ -45,8 +45,9 @@ phase 1 (display, keyboard, USB, PMIC, RAM map).
 eMMC driver disabled in the kernel.
 
 - [ ] Loader: from rooted BB10, load kernel + initramfs, stop QNX, jump
-      ([phase1/loader.md](phase1/loader.md)): own code runs and physical RAM is
-      reachable from a process; privileged mode still to be reached
+      ([phase1/loader.md](phase1/loader.md)): own code runs, physical RAM is reachable,
+      and an interrupt handler of ours runs in SVC mode; second core, watchdogs and the
+      jump still to do
 - [ ] Watchdogs left running by BB10 (including the TrustZone one) handled
 - [ ] Kernel 3.4 for MSM8960 with a Classic board file; simplefb on the screen BB10 left on
 - [ ] USB gadget: serial console or adb shell from the initramfs

@@ -26,11 +26,33 @@ So native code can run, and physical memory is reachable, but I/O privilege does
 a thread privileged on QNX/ARM: user mode cannot turn off the MMU or caches, or mask
 interrupts for the whole CPU.
 
-## Next question: privileged code
+## Privileged code (verified 2026-12-06)
 
-On QNX, interrupt handlers attached with `InterruptAttach()` are called by the kernel, in
-privileged mode, with the attaching process's address space (**inferred** from QNX
-documentation, to be verified). A handler that only records `cpsr` and returns would show
-it. If it holds, the loader's final step (MMU and caches off, jump) can run from such a
-handler. A broken handler crashes the kernel, so the phone reboots: no data at risk, but
-it is the first test that runs our code in kernel mode.
+`tools/phase1/isrprobe.py` attaches a 7-instruction handler to the system clock interrupt
+(vector 18) for 0.2 s, from the same kind of process:
+
+```sh
+on -u 100:132 -A io,allow,nonroot -A interrupt,allow,nonroot -A mem_lock,allow,nonroot \
+    -e PYTHONHOME=/usr /base/usr/bin/python3.2 /accounts/devuser/isrprobe.py
+```
+
+| Check | Result |
+|---|---|
+| `InterruptAttach(18, ...)` with `_NTO_INTR_FLAGS_END` | works |
+| Calls in 0.2 s | 200 (the 1 kHz clock tick) |
+| CPU mode inside the handler | **SVC** (cpsr 0x20000113) |
+| Handler writes to the process's memory | works (the process's address space is mapped) |
+| `InterruptDetach`, phone afterwards | works, no reboot |
+
+So the loader can run its own code in the kernel's privileged mode. Its last step can be an
+interrupt handler that never returns: mask interrupts, clean the caches, turn the MMU off
+from identity-mapped code, and jump to the kernel.
+
+## Still to solve
+
+- The second core: QNX keeps running on it while the handler runs on one core. It has to be
+  parked (for example with a handler on that core too, or by taking it offline first).
+- Watchdogs left running by BB10, including TrustZone's (phase 1 in the roadmap).
+- Where the kernel and initramfs go: physical memory free of QNX and of the modem, audio
+  and TrustZone areas ([ram-map.md](../hardware/ram-map.md)).
+- An identity-mapped trampoline page for turning the MMU off.
