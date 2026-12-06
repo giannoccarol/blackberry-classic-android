@@ -64,7 +64,8 @@ Measured on a Classic SQC100-1 (board rev 11) with OS 10.3.3.3216.
   on the phone yet. [docs/phase1/kernel.md](docs/phase1/kernel.md)
 - The board file also drives the display: clocks and DSI PLL back on, MDP SMMU in bypass,
   our buffer in BB10's layer, a frame sent every 50 ms. Builds; untested until the loader
-  runs.
+  runs. Trying it from a running BB10 does not work: BB10's clock driver and ours fight
+  over the same registers.
 - Next: the loader's remaining parts (second core, watchdogs, memory placement, MMU-off
   trampoline).
 

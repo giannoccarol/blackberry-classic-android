@@ -114,6 +114,25 @@ MDP, while drawing: interrupt enable 0x100, status 0x4800; tear check off (+0x20
 so MDP does not wait for the panel's TE signal; +0x128 = 0x2d0 (720), +0x200 = 0x000500da,
 +0x210 = 0x26, +0x21c = 0x2d1 (sync settings, unused while tear check is off).
 
+## Writing from a running BB10 (2026-12-06): do not
+
+Two write tests, raw output in
+[results/display-write-tests-sqc100-1-10.3.3.3216.txt](../../results/display-write-tests-sqc100-1-10.3.3.3216.txt):
+
+- `kicktest.py` turned on MDP's clocks to send a test picture; MDP still read 0x00004000
+  and the test stopped before drawing anything. By the time it undid its writes, AHB_EN
+  held a value never seen in the read-only samples.
+- `clkdiag.py` set only mdp_p_clk and mdp_clk and read back at once. The writes reach the
+  registers, and MDP answers (version 0x04030303) when both are on. But once BB10 rewrote
+  AHB_EN whole within microseconds of our write, dropping our bit: BB10's clock driver
+  keeps its own copy of these registers. In the same second BB10 logged `Unable to turn ON
+  clock: cc_mdp_clk` (qcore) and `MMPM_Request FAILED` (display): our clean-up cleared a
+  bit BB10 had set meanwhile. After that BB10 started reading the panel's status over DSI
+  every 20 s or so; the panel answered normally.
+
+So the display path cannot be tested from BB10 by touching clocks: BB10's clock driver
+and ours fight. It can only be tried with QNX stopped on both cores, from the loader.
+
 ## What it means for Linux
 
 - Handing over with the display untouched leaves BB10's last picture on the panel.

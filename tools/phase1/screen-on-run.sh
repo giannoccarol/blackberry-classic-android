@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Run a read-only display probe (fbprobe.py, dsiprobe.py) on the phone, only while the screen
-# is on. Waits up to WAIT seconds (default 120) for the system log to say the screen is on,
-# so it can be started first and the phone woken afterwards.
+# Run a display probe or test on the phone, only while the screen is on (fbprobe.py and
+# dsiprobe.py only read; kicktest.py writes). Waits up to WAIT seconds (default 120) for the
+# system log to say the screen is on, so it can be started first and the phone woken afterwards.
 #
 #   tools/phase1/screen-on-run.sh tools/phase1/dsiprobe.py
 set -euo pipefail

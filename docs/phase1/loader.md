@@ -59,4 +59,6 @@ from identity-mapped code, and jump to the kernel.
 - The display: the panel runs in DSI command mode and BB10 switches MDP's clocks off while
   the picture is still, and MDP reads through an SMMU whose page table is in QNX RAM. What
   Linux, or the loader just before the jump, has to set up is in
-  [hardware/display.md](../hardware/display.md).
+  [hardware/display.md](../hardware/display.md). Nothing in the display clocks can be
+  touched while QNX runs: BB10's clock driver rewrites the clock registers from its own
+  copy and fails when they differ (tested, see display.md).

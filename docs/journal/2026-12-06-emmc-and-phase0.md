@@ -252,10 +252,18 @@ table, the root package files and the `deckard` installer package (read-only, ab
 - Board file, third commit: clocks and PLL back on with BB10's values, MDP SMMU bypass,
   pipe RGB1 on our buffer, overlay 0 sent every 50 ms. Builds, untested.
 
+## First writes to the display path (from BB10)
+
+- `kicktest.py` (clocks on, PLL, test picture, overlay kick): stopped at the first check,
+  MDP did not answer; nothing drawn.
+- `clkdiag.py` (one clock bit, read back): writes work and MDP answers, but BB10's clock
+  driver rewrites the register from its own copy, and our clean-up made it fail to turn on
+  cc_mdp_clk (BB10 log, 16:58:01). BB10 then polled the panel status every 20 s; the panel
+  answered. Lesson: no display-clock writes while QNX runs. The test moves to the loader.
+
 ## Next
 
-- Try the display part before the loader exists? Only with writes to MDP from BB10 (asked
-  first), since it changes what BB10 shows.
+- Display path test: only from the loader, with QNX stopped.
 - Loader: second core, watchdogs, memory placement, MMU-off trampoline.
 - Hook action: wait for root, start the loader, escape key.
 - Last 8 pin IDs: follow the sensor config structure, or read the pins' state on the phone.

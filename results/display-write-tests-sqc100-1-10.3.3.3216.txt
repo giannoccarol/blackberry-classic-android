@@ -1,0 +1,28 @@
+# Display write tests from a running BB10, Classic SQC100-1, OS 10.3.3.3216, 2026-12-06.
+# Phone clock (GMT) in the log lines.
+
+## tools/phase1/kicktest.py, about 16:54:30
+last screen state: Dec 06 16:54:30.597            power_brain.3596336                 info      5  display.c@325: LCD is now on
+display quiet after 2.0 s
+MDP clocks on, version register 0x4000
+MDP does not answer as expected: undoing
+undoing 4 register writes
+  MDP_CC: now 0x807508a5, not 0x80ff08a5 as written: left alone
+  MAXI_EN: now 0x4ac07f9, not 0x48007f9 as written: left alone
+  AHB_EN: now 0xd5043934, not 0xd5048602 as written: left alone
+
+## tools/phase1/clkdiag.py, 16:58:01
+last screen state: Dec 06 16:54:30.597            power_brain.3596336                 info      5  display.c@325: LCD is now on
+MDP power switch: on
+1: AHB_EN 0xd5003930 -> wrote 0xd5003d30, read 0xd5006030, 1 ms later 0xd5006030 | MDP_CC 0x80750880 -> read 0x800000a5 | MDP version 0x00004000
+2: AHB_EN 0xd5006030 -> wrote 0xd5006430, read 0xd52c6430, 1 ms later 0xd52c6430 | MDP_CC 0x80000080 -> read 0x800000a5 | MDP version 0x04030303
+3: AHB_EN 0xd50b6a30 -> wrote 0xd50b6e30, read 0xd5816e30, 1 ms later 0xd5816e30 | MDP_CC 0x8077007b -> read 0x8091007f | MDP version 0x04030303
+4: AHB_EN 0xd50b6a30 -> wrote 0xd50b6e30, read 0xd52c6e30, 1 ms later 0xd52c6e30 | MDP_CC 0x8000117b -> read 0x8000117f | MDP version 0x04030303
+5: AHB_EN 0xd5f36a00 -> wrote 0xd5f36e00, read 0xd5f36e00, 1 ms later 0xd5f36e00 | MDP_CC 0x8077117b -> read 0x8077117f | MDP version 0x04030303
+
+## BB10 system log at the same second (slog2info, excerpt)
+Dec 06 16:58:01.030  display   [QDI_ClkPwr_ClkProgram:1576]DISPLAY_ERROR MMPM_Request FAILED, eMmpmStatus=1, eClkId=1, eClientId=3, GLOBAL uReqCnt=0
+Dec 06 16:58:01.047  qcore     [ClockDriver.c:866] - Unable to turn ON clock: cc_mdp_clk.
+Dec 06 16:58:01.047  qcore     [mmpm2_clocks.c:166]: MMPM:  Error.Clock didn't turn ON. mmpmClkId = 38 eRes = -1 sts 1. Function: MMPM2_EnableClock
+(13 error lines, all in minute 16:58; none at 16:54. From 16:58:03 BB10 reads panel
+registers over DSI with DCS reads every 20 s or so; the panel answers, e.g. 0x9c.)
