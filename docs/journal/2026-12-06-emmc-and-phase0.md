@@ -281,10 +281,21 @@ table, the root package files and the `deckard` installer package (read-only, ab
 - The progress word's first address held BB10 data; moved to 0xbfe00000 after a scan of
   the preserved memory (`pmemscan.py`).
 
+## Initramfs
+
+- `tools/initramfs`: mksh, toybox and 14 bionic libraries from the Lumia 930's LineageOS
+  18.1 recovery ramdisk, our `/init`, device nodes through `gen_init_cpio` (2.4 MB).
+  `gen_init_cpio` cannot take paths with spaces: files are staged in the output directory.
+- Kernel: devtmpfs on (`classic` branch). USB needs more than expected: the OTG driver
+  wants clocks from a clock framework the board file does not start, the PHY regulators,
+  and the cable state from the PMIC.
+
 ## Next
 
-- Initramfs with a shell and the USB gadget; then the first `--go`, which also tests the
-  display path and tells whether the AP watchdog bites.
+- USB in the kernel (dummy clocks plus the real USB clocks, dummy regulators, cable state
+  from the PHY, the three USB devices in the board file).
+- First `--go`: tests the takeover, the display path and whether the AP watchdog bites;
+  judged by the screen and by the progress word (0x200 when user space runs).
 - Hook action: wait for root, start the loader, escape key.
 - Last 8 pin IDs: follow the sensor config structure, or read the pins' state on the phone.
 - Check that crypto domain 0 files on user0 are plain sectors on uda0.

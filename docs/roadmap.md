@@ -54,7 +54,9 @@ eMMC driver disabled in the kernel.
       platform data and `classic_defconfig` build; display read: DSI command mode, so the
       board file drives MDP (clocks, DSI PLL, SMMU bypass, frame every 50 ms), untested;
       [phase1/kernel.md](phase1/kernel.md), [hardware/display.md](hardware/display.md))
-- [ ] USB gadget: serial console or adb shell from the initramfs
+- [ ] USB gadget: serial console or adb shell from the initramfs (initramfs ready with an
+      ACM shell, [phase1/initramfs.md](phase1/initramfs.md); the kernel's USB devices,
+      clocks and PHY still to do)
 
 **Exit test:** the phone shows the kernel log on screen and gives a shell over USB, then
 a forced reboot brings it back to BB10.

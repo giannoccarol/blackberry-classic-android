@@ -73,7 +73,9 @@ Measured on a Classic SQC100-1 (board rev 11) with OS 10.3.3.3216.
   (allocations, mappings, plan; QNX untouched): it stops QNX on both cores from two
   interrupt handlers, parks core 1, copies kernel, initramfs and ATAGS into place and
   jumps. Never started yet. [docs/phase1/loader.md](docs/phase1/loader.md)
-- Next: an initramfs with a USB shell, then the first real start.
+- The phase 1 initramfs is built (mksh, toybox, bionic; a shell on a USB serial port when
+  the kernel has USB). [docs/phase1/initramfs.md](docs/phase1/initramfs.md)
+- Next: USB in the kernel (clocks, PHY, gadget devices), and the first real start.
 
 ## Phases
 
@@ -102,6 +104,7 @@ included: [docs/journal/](docs/journal/).
 | `tools/hook/` | system data BAR builder, hook test material, generator and build script of the forwarding library proxy |
 | `tools/phase1/` | loader feasibility probes (privileges, CPU mode, interrupt handler in SVC mode), display probes run only while the screen is on (MDP layer and SMMU mapping, clocks, DSI PLL and PHY), kernel build script |
 | `tools/loader/` | the loader: takeover code (ARM assembly), memory and ATAGS planner, phone-side runner, PC tests |
+| `tools/initramfs/` | the phase 1 initramfs: `/init` script, builder that packs mksh, toybox and bionic from a LineageOS 18.1 build |
 
 Every tool that touches the phone says what it does in its first lines; probes are
 read-only unless their name or header says otherwise.
