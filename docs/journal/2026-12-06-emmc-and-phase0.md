@@ -184,9 +184,18 @@ table, the root package files and the `deckard` installer package (read-only, ab
 - Development Mode turns off at every reboot; without it the phone shows up at a different
   USB address (169.254.13.81 instead of 169.254.0.1).
 
+## The ROM's boot hook
+
+- BlackBerry World's `native/lib` (world-writable since the phone was rooted) holds a 7 KB
+  `libslog2.so.1`. Its strings show a proxy: `dlopen` of `/proc/boot/libslog2.so.1`, two
+  forks, `execl /bin/sh /var/rootdata/install.sh`.
+- `AppWorldService` starts in `bslauncher`'s autostart group 0x80, 2 min 16 s after
+  power-on; the first group (0x11) starts at 56 s.
+
 ## Next
 
-- Find what starts `install.sh` at boot: it is the ROM's proven boot hook.
+- Our hook: a proxy library that only logs, in a service of an early autostart group, or a
+  line in `install.sh`. To be chosen.
 - Last 8 pin IDs.
 - Last 8 pin IDs: follow the sensor config structure, or read the pins' state on the phone.
 - Test a hook package that only writes to the log.

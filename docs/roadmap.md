@@ -30,7 +30,9 @@ Nothing on the phone changes, apart from script files copied to `/accounts/devus
       activator's, so the package route should work
 - [x] Persistent test: done; system data packages are not re-activated at boot on this ROM,
       and `/base/bin` conflicts with the root package (see bb10-boot.md)
-- [ ] Find what starts `/var/rootdata/install.sh` at boot (the ROM's own hook)
+- [x] Found what starts `install.sh` at boot: a proxy `libslog2.so.1` in BlackBerry
+      World's `native/lib`, loaded by `AppWorldService` (~2 min 16 s after power-on)
+- [ ] Choose and test our own hook (a harmless proxy that only logs)
 
 **Exit test:** backups verified, and `docs/hardware/` has a page per subsystem needed by
 phase 1 (display, keyboard, USB, PMIC, RAM map).

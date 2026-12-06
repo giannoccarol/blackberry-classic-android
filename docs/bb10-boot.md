@@ -127,11 +127,27 @@ to the root package. Remaining candidates: the ROM's own boot chain (what starts
 
 ## How root works on this ROM (found during step 3)
 
-Root is not kept mounted across boots. At every boot, about 2.5 minutes in,
-`/var/rootdata/install.sh` runs with BlackBerry World's user (`sys.appworld`, group 10013,
-which the installer's job queue ACL allows; Term49's group is not allowed, so running the
-script from Term49 fails with "Permission denied"). What starts it is **unknown**. The
-script copies `/var/android/recovery`
+Root is not kept mounted across boots. At every boot `/var/rootdata/install.sh` runs with
+BlackBerry World's user (`sys.appworld`, uid 100131000, group 10013, which the installer's
+job queue ACL allows; Term49's group is not allowed, so running the script from Term49
+fails with "Permission denied").
+
+**What starts it (verified 2026-12-06):** the root setup made
+`/apps/sys.appworld.gYABgNSvaLtte_snIx7wjRsOcyM/native/lib` world-writable and put a
+7 KB `libslog2.so.1` there. `AppWorldService` loads libraries from its own `native/lib`
+first, so it gets this proxy: the proxy `dlopen`s the real `/proc/boot/libslog2.so.1`,
+then forks twice and runs `/bin/sh /var/rootdata/install.sh` (strings of the proxy).
+This is the ROM's boot hook: a library planted in the `native/lib` of a service that
+`bslauncher` starts at boot.
+
+Timing on the boot of 15:27:34 (system log): `bslauncher` starts its autostart groups in
+steps, mask 0x11 at +56 s (fuse proxies, `sys.firstlaunch` service, wireless manager,
+search, rum, cellular voice), 0x22 at +1 min 42 s (settings, BBM, voice control,
+geomonitor), 0x80 at +2 min 16 s (BlackBerry World downloader and service, sysmon, smart
+triggers). `install.sh` ran right after the 0x80 step. The same trick on a service of the
+first group would fire about one minute after power-on.
+
+The script copies `/var/android/recovery`
 (an unpacked `sys.data.getroot`) to `/var/android/getroot` and installs it with
 `action::install_apk`, waits for `/base/bin/g_nto`, does some Android-runtime steps, and
 installs and removes `sys.data.roottrigger` (an empty rcfs mounted on
