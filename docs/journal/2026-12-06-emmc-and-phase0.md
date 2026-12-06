@@ -192,10 +192,22 @@ table, the root package files and the `deckard` installer package (read-only, ab
 - `AppWorldService` starts in `bslauncher`'s autostart group 0x80, 2 min 16 s after
   power-on; the first group (0x11) starts at 56 s.
 
+## Our hook
+
+- The first-launch service was the first choice, but its service entry sets no
+  `LD_LIBRARY_PATH`; on the running phone such services get the system path only. `Proxi`
+  (Blend, group 0x11) has `app/native/lib` first.
+- `Proxi` uses `BIND_NOW`: a proxy with only `Proxi`'s seven `slog2` imports would break it
+  if any library in its tree imports another one. The generated proxy forwards all 14.
+- Tested as devuser with Python, installed, rebooted: `Proxi` loaded it 64 s after boot,
+  Blend runs normally.
+- Development Mode was toggled once instead of a reboot (it stopped Blend's services, not
+  related to the proxy), and right after the real reboot the first SSH login was refused
+  until `blackberry-connect` was run again.
+
 ## Next
 
-- Our hook: a proxy library that only logs, in a service of an early autostart group, or a
-  line in `install.sh`. To be chosen.
+- Decide what the hook does: wait for root, then start the loader, with the escape key.
 - Last 8 pin IDs.
 - Last 8 pin IDs: follow the sensor config structure, or read the pins' state on the phone.
 - Test a hook package that only writes to the log.

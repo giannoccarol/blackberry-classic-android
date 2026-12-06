@@ -164,3 +164,33 @@ after a mistake like the one above. Development Mode switches itself off at ever
   anything else is unknown.
 - Whether a package we register ourselves gets activated, and then trusted, like
   `sys.data.getroot` (step 3).
+
+## Our hook (working, 2026-12-06)
+
+Same principle as the ROM's, one autostart group earlier and independent from it:
+
+- Target: `Proxi`, the BlackBerry Blend service of `sys.fuse`, autostarted in group 0x11.
+  Of the first group's app services it is the one whose `LD_LIBRARY_PATH` starts with
+  `app/native/lib` (checked on the running processes: services whose entry point sets no
+  `LD_LIBRARY_PATH`, like the first-launch service, get the system path and would not
+  load a proxy).
+- `Proxi` is linked with `BIND_NOW`, so the proxy must export every function of the real
+  library, not only the ones `Proxi` calls. `tools/hook/proxygen.py` generates one: 14 ARM
+  trampolines that jump to the real `libslog2.so.1` functions (registers and stack
+  untouched, so any signature works), filled by a constructor that `dlopen`s
+  `/proc/boot/libslog2.so.1`. Built with `tools/hook/build-slog2-proxy.sh`.
+- Tested first as devuser from Python (`ctypes`): 14/14 functions resolved, a call through
+  the proxy returns what the real library returns.
+- Installed as `/apps/sys.fuse.gYABgOQWagv3fU6DN3PbYTsScIM/native/lib/libslog2.so.1`
+  (owner `apps:10040`, mode 555; a new file, nothing replaced).
+- After a reboot: `/tmp/hookproxy.log` got `exe .../sys.fuse.../app/native/Proxi
+  uid 100401000 resolved 14/14`, **64 s after the kernel boot time** (the ROM's
+  `install.sh` ran at about 2 min 20 s). Blend's services kept running, and `Proxi`'s own
+  log lines reached the system log through the proxy. Root unaffected.
+
+The hook runs as Blend's user, not root; root (`/base/bin/__root`) only exists after the
+ROM's `install.sh`. For the loader this means either waiting for root from the hook, or
+finding what the loader needs that an app user can do.
+
+Removal: `rm /apps/sys.fuse.gYABgOQWagv3fU6DN3PbYTsScIM/native/lib/libslog2.so.1` as root,
+then reboot.

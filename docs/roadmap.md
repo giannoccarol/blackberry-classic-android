@@ -32,7 +32,10 @@ Nothing on the phone changes, apart from script files copied to `/accounts/devus
       and `/base/bin` conflicts with the root package (see bb10-boot.md)
 - [x] Found what starts `install.sh` at boot: a proxy `libslog2.so.1` in BlackBerry
       World's `native/lib`, loaded by `AppWorldService` (~2 min 16 s after power-on)
-- [ ] Choose and test our own hook (a harmless proxy that only logs)
+- [x] Our own hook: forwarding proxy `libslog2.so.1` in Blend's `native/lib`, loaded by
+      `Proxi` 64 s after boot; only writes a log line for now
+- [ ] Hook action: start the loader (needs root, available ~2 min 20 s after boot) and
+      the escape key
 
 **Exit test:** backups verified, and `docs/hardware/` has a page per subsystem needed by
 phase 1 (display, keyboard, USB, PMIC, RAM map).
