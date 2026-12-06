@@ -48,11 +48,40 @@ So the loader can run its own code in the kernel's privileged mode. Its last ste
 interrupt handler that never returns: mask interrupts, clean the caches, turn the MMU off
 from identity-mapped code, and jump to the kernel.
 
+## Second core and watchdogs (read 2026-12-06)
+
+`tools/phase1/cpuprobe.py`, raw output in
+[results/cpuprobe-sqc100-1-10.3.3.3216.txt](../../results/cpuprobe-sqc100-1-10.3.3.3216.txt).
+
+- QNX runs SMP on both Krait cores (`procnto-smp-instr`); BB10's power manager puts core 1
+  to rest when idle (its SPM status changes over time) rather than taking it offline.
+- **The clock interrupt goes to core 0 only**: our handler on vector 18 ran 498 times in
+  0.5 s, all on core 0. QNX vector numbers are GIC interrupt IDs (vector 18 is GIC ID 18,
+  enabled in GICD_ISENABLER0).
+- **Every device interrupt targets core 0** (GICD_ITARGETSR); core 1 gets only QNX's IPIs and
+  its own timer. GIC: one distributor at 0x02000000, 288 interrupts, 2 CPU interfaces.
+- **The Krait power and timer blocks are hidden from QNX**: core 0 and core 1 ACC read all 0,
+  every SAW2 register reads 0xa4, and core 0's timer block (0x0208A000, which BB10's
+  watchdog process maps) reads 0 everywhere, counters included. TrustZone protects them.
+  So the MSM8960 kernel's way of starting core 1 (writes to ACC) is not open to us, and
+  neither is checking the apps watchdog's state from here. No violation was logged.
+- BB10's `watchdog` process kicks the "AP" (Krait) watchdog and the charger's "thermal" one
+  every 40 s; its PMIC watchdog and GPIO "kill switch" are not enabled on this phone. It
+  can disable them itself (`-d <mask>`). The charger watchdog does not reset the phone: on
+  expiry the charger falls back to autonomous mode (Linux disables it at probe). Whether
+  the AP watchdog really bites will show in the first loader test: with QNX stopped nothing
+  kicks it, so a reset some seconds later would be the answer (and a free way back to
+  BB10 while testing).
+
+Plan for core 1: point an unused device interrupt at core 1 and attach our handler to it;
+core 1 then enters our code in SVC mode, like core 0 does with the clock interrupt, and
+can be parked there (MMU off, waiting on a flag in reserved memory) right before core 0
+jumps. Test: `tools/phase1/cpu1isr.py` (writes one GIC target byte and one pending bit).
+
 ## Still to solve
 
-- The second core: QNX keeps running on it while the handler runs on one core. It has to be
-  parked (for example with a handler on that core too, or by taking it offline first).
-- Watchdogs left running by BB10, including TrustZone's (phase 1 in the roadmap).
+- The second core: park it through an interrupt routed to it (above), not yet tested.
+- Watchdogs: see above; the AP watchdog's state is unknown until the first loader test.
 - Where the kernel and initramfs go: physical memory free of QNX and of the modem, audio
   and TrustZone areas ([ram-map.md](../hardware/ram-map.md)).
 - An identity-mapped trampoline page for turning the MMU off.
