@@ -314,6 +314,11 @@ table, the root package files and the `deckard` installer package (read-only, ab
 - After that restart `/base/bin/__root` answered "Operation not permitted" (a normal
   restart fixes it).
 
+## Fourth real start (kernel reset at map_io)
+
+- Watchdog reset 66 s after the loader started: `map_io` not reached. Next run without the
+  decompressor: `--image` puts the uncompressed Image at 0x80208000.
+
 ## Next
 
 - USB in the kernel (dummy clocks plus the real USB clocks, dummy regulators, cable state

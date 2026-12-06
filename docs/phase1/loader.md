@@ -219,6 +219,13 @@ copies checked against their sums. PS_HOLD low does not reset the phone from thi
 the watchdog does. What fails is after the jump: the kernel's decompressor, early boot,
 or later before the screen. Next: `classic_reset=map_io`, the first board file hook.
 
+Fourth real start, zImage with `classic_reset=map_io`: watchdog reset 66 s after the loader
+started (boot time included), so the kernel never reached `map_io` (the first board file
+hook, in the middle of `setup_arch`). The stop is between the jump and there: the zImage
+decompressor, or the kernel's first steps (CPU and machine lookup, ATAGS, early page
+tables). To tell them apart, `loader.py --image` copies the uncompressed Image straight to
+0x80208000 and enters it there, without the decompressor.
+
 ## Still to solve
 
 - An initramfs with a shell and the USB gadget.

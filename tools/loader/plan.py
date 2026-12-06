@@ -177,7 +177,8 @@ def first_level_table(code_va, code_pa, code_size):
     return struct.pack("<4096I", *entries)
 
 
-def param_block(wa_pa, code_va, gicd_va, ranges, copies, writes, crumb_pa=CRUMB_PA, reset_at=0):
+def param_block(wa_pa, code_va, gicd_va, ranges, copies, writes, crumb_pa=CRUMB_PA, reset_at=0,
+                entry=ZIMAGE_PA):
     """ranges: [(pa, len)]; copies: [(src_pa, dst_pa, data)] (data padded to 4 for sums);
     writes: [(pa, value)]; reset_at: progress value (PROGRESS) at which takeover.S resets
     the phone through PS_HOLD, 0 for never."""
@@ -191,7 +192,7 @@ def param_block(wa_pa, code_va, gicd_va, ranges, copies, writes, crumb_pa=CRUMB_
         struct.pack_into("<%dI" % len(vals), b, off, *vals)
     put(P["MAGIC"], MAGIC, VERSION, 0, 0, 0, 0)          # magic, version, go, progress, parked, release
     put(P["PARAM_PA"], wa_pa + WA_PARAM, wa_pa + WA_TABLE, wa_pa + WA_CODE, code_va,
-        gicd_va, CLOCK_IRQ, ZIMAGE_PA, MACH_CLASSIC, ATAGS_PA, crumb_pa,
+        gicd_va, CLOCK_IRQ, entry, MACH_CLASSIC, ATAGS_PA, crumb_pa,
         GICD_PA, GICC_PA, PARK_IRQ, PARK_TIMEOUT)
     put(P["NRANGE"], len(ranges))
     for i, (pa, ln) in enumerate(ranges):
@@ -219,6 +220,8 @@ def check_layout(wa, staging, copies):
         if r[1] > LINUX_RAM[0][1] and r[0] < LINUX_RAM[0][1]:
             raise PlanError("%s %#x-%#x runs past the first RAM bank" % (n, r[0], r[1]))
         for n2, r2 in dsts + fixed:
+            if n == "Image" and n2 == "kernel":
+                continue                # the uncompressed kernel goes to the kernel's place
             if n2 != n and overlaps(r, r2):
                 raise PlanError("%s destination overlaps %s" % (n, n2))
         if overlaps(r, wa):

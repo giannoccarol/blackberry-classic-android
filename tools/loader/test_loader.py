@@ -73,6 +73,7 @@ class Build(unittest.TestCase):
             pass
         a = A()
         a.code, a.info, a.zimage = self.files["takeover.bin"], self.files["takeover.json"], self.files["zImage"]
+        a.image = None
         a.initrd = self.files["initrd"] if initrd else None
         a.cmdline, a.no_crumb, a.reset_at = plan.DEFAULT_CMDLINE, False, 0
         return a
@@ -117,6 +118,15 @@ class Build(unittest.TestCase):
         self.assertEqual((w(plan.P["NWRITE"]), w(plan.P["WRITE"]), w(plan.P["WRITE"] + 4)),
                          (1, plan.WDT0_RST_PA, 1))
         self.assertEqual(bytes(wa.data[plan.WA_CODE:plan.WA_CODE + len(self.code)]), self.code)
+
+    def test_image(self):
+        FakeBuffer.addresses = [0x84500000, 0x85000000, 0x86000000]
+        a = self.args()
+        a.image, a.zimage = self.files["zImage"], None     # any file stands for the Image
+        wa, code_va, info = loader.build(a)
+        w = lambda off: struct.unpack_from("<I", wa.data, plan.WA_PARAM + off)[0]
+        self.assertEqual(w(plan.P["ENTRY"]), plan.KERNEL_RANGE[0])
+        self.assertEqual(w(plan.P["COPY"] + 16 + 4), plan.KERNEL_RANGE[0])    # second copy's destination
 
     def test_no_initrd(self):
         FakeBuffer.addresses = [0x84500000, 0x85000000]

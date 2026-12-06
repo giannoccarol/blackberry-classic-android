@@ -145,17 +145,26 @@ def build(args):
         info = json.load(f)
     if len(code) != plan.align_up(info["code_size"], 4):
         raise LoaderError("takeover.bin and takeover.json do not match")
-    zimage = load(args.zimage)
+    # the kernel: a zImage, copied to ZIMAGE_PA and decompressing itself to 0x80208000, or
+    # (--image) the uncompressed Image, copied straight to 0x80208000 and entered there
+    if args.image:
+        kname, kernel, kdest = "Image", load(args.image), plan.KERNEL_RANGE[0]
+        if kdest + len(kernel) > plan.KERNEL_RANGE[1]:
+            raise LoaderError("Image too large for %#x-%#x" % plan.KERNEL_RANGE)
+        kslack = 0
+    else:
+        kname, kernel, kdest = "zImage", load(args.zimage), plan.ZIMAGE_PA
+        kslack = MIB                    # the decompressor's stack and heap follow it
     initrd = load(args.initrd) if args.initrd else b""
     if len(initrd) > plan.LINUX_RAM[0][1] - plan.INITRD_PA:
         raise LoaderError("initramfs too large: %d bytes" % len(initrd))
 
     fixed = [plan.KERNEL_RANGE, (plan.FB_PA, plan.FB_PA + plan.FB_SIZE),
              (plan.ATAGS_PA & ~0xFFF, (plan.ATAGS_PA & ~0xFFF) + 0x1000),
-             (plan.ZIMAGE_PA, plan.ZIMAGE_PA + len(zimage) + MIB),
+             (kdest, kdest + len(kernel) + kslack),
              (plan.INITRD_PA, plan.INITRD_PA + max(len(initrd), 0x1000))]
     wa = allocate(plan.WA_CODE + len(code), 0x4000, fixed)
-    zbuf = allocate(len(zimage), 0x1000, fixed)
+    zbuf = allocate(len(kernel), 0x1000, fixed)
     ibuf = allocate(len(initrd), 0x1000, fixed) if initrd else None
 
     code_va = alias(wa.pa, wa.length) + plan.WA_CODE
@@ -166,24 +175,24 @@ def build(args):
 
     mem = plan.banks([wa.range()])
     tags = plan.pad4(plan.atags(mem, len(initrd), args.cmdline))
-    copies = [(wa.pa + plan.WA_ATAGS, plan.ATAGS_PA, tags), (zbuf.pa, plan.ZIMAGE_PA, zimage)]
-    staging = {"zImage": zbuf.range()}
+    copies = [(wa.pa + plan.WA_ATAGS, plan.ATAGS_PA, tags), (zbuf.pa, kdest, kernel)]
+    staging = {kname: zbuf.range()}
     if initrd:
         copies.append((ibuf.pa, plan.INITRD_PA, initrd))
         staging["initramfs"] = ibuf.range()
     plan.check_layout(wa.range(), staging,
-                      [("ATAGS", plan.ATAGS_PA, len(tags)), ("zImage", plan.ZIMAGE_PA, len(zimage))]
+                      [("ATAGS", plan.ATAGS_PA, len(tags)), (kname, kdest, len(kernel))]
                       + ([("initramfs", plan.INITRD_PA, len(initrd))] if initrd else []))
     ranges = [(wa.pa, wa.length), (zbuf.pa, zbuf.length)] + ([(ibuf.pa, ibuf.length)] if initrd else [])
     # kick the apps watchdog right before the jump: the kernel starts with 55 s
     param = plan.param_block(wa.pa, code_va, gicd_va, ranges, copies, [(plan.WDT0_RST_PA, 1)],
-                             0 if args.no_crumb else plan.CRUMB_PA, args.reset_at)
+                             0 if args.no_crumb else plan.CRUMB_PA, args.reset_at, entry=kdest)
 
     wa.write(plan.WA_TABLE, plan.first_level_table(code_va, code_pa, len(code)))
     wa.write(plan.WA_PARAM, param)
     wa.write(plan.WA_ATAGS, tags)
     wa.write(plan.WA_CODE, code)
-    zbuf.write(0, zimage)
+    zbuf.write(0, kernel)
     if initrd:
         ibuf.write(0, initrd)
     if peek(code_va, len(code)) != code:
@@ -191,7 +200,7 @@ def build(args):
 
     print("work area   %#010x-%#010x (table, parameters, ATAGS, code); code mapped at %#x"
           % (wa.pa, wa.pa + wa.length, code_va))
-    print("zImage      %d bytes, buffer %#010x -> %#010x" % (len(zimage), zbuf.pa, plan.ZIMAGE_PA))
+    print("%-11s %d bytes, buffer %#010x -> %#010x (entry)" % (kname, len(kernel), zbuf.pa, kdest))
     if initrd:
         print("initramfs   %d bytes, buffer %#010x -> %#010x" % (len(initrd), ibuf.pa, plan.INITRD_PA))
     print("ATAGS       %d bytes -> %#010x" % (len(tags), plan.ATAGS_PA))
@@ -230,7 +239,9 @@ def main():
     ap = argparse.ArgumentParser(description="start Linux from BB10 (dry run unless --go)")
     ap.add_argument("--code", required=True, help="takeover.bin")
     ap.add_argument("--info", required=True, help="takeover.json")
-    ap.add_argument("--zimage", required=True)
+    ap.add_argument("--zimage", help="compressed kernel (arch/arm/boot/zImage)")
+    ap.add_argument("--image", help="uncompressed kernel (arch/arm/boot/Image), started without "
+                    "the decompressor; takes the place of --zimage")
     ap.add_argument("--initrd")
     ap.add_argument("--cmdline", default=plan.DEFAULT_CMDLINE)
     ap.add_argument("--cmdline-extra", default="", help="appended to the command line")
@@ -240,6 +251,8 @@ def main():
     ap.add_argument("--go", action="store_true", help="really stop QNX and start Linux")
     ap.add_argument("--delay", type=int, default=20, help="seconds before --go acts (default 20)")
     args = ap.parse_args()
+    if not (args.zimage or args.image):
+        ap.error("--zimage or --image is needed")
     if args.cmdline_extra:
         args.cmdline = args.cmdline + " " + args.cmdline_extra
     try:
