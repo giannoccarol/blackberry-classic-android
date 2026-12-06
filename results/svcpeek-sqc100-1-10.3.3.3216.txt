@@ -1,0 +1,30 @@
+# tools/phase1/tmrprobe.py and svcpeek.py, Classic SQC100-1, OS 10.3.3.3216, 2026-12-06 (about 18:05 GMT)
+# Reads in SVC mode (from a handler on the clock interrupt) next to reads from the process.
+
+## tmrprobe.py
+handler calls: 302
+banked GPT  0x0200a008: from the process 0x0; in the handler 0x1, 0.1 s later 0x0
+banked DGT  0x0200a028: from the process 0x0; in the handler 0x1242, 0.1 s later 0x1dcbb
+core 0 GPT  0x0208a008: from the process 0x0; in the handler 0x1, 0.1 s later 0x0
+core 0 DGT  0x0208a028: from the process 0x0; in the handler 0x1243, 0.1 s later 0x1dcbc
+
+## svcpeek.py (default list)
+handler calls: 299
+0x0208a040  SVC 0x00000000  user 0x00000000  WDT0 EN (core 0 timer block)
+0x0208a044  SVC 0x0081d3a8  user 0x00000000  WDT0 STS
+0x0208a04c  SVC 0x0018ff38  user 0x00000000  WDT0 BARK_TIME
+0x0208a05c  SVC 0x001b7f24  user 0x00000000  WDT0 BITE_TIME
+0x0208a068  SVC 0x00000000  user 0x00000000  WDT1 EN
+0x0208a06c  SVC 0x00000000  user 0x00000000  WDT1 STS
+0x0208a074  SVC 0x00000000  user 0x00000000  WDT1 BARK_TIME
+0x0208a084  SVC 0x00000000  user 0x00000000  WDT1 BITE_TIME
+0x0200a040  SVC 0x00000000  user 0x00000000  WDT0 EN (banked view)
+0x0200a044  SVC 0x0081d3a8  user 0x00000000  WDT0 STS (banked view)
+0x02088004  SVC 0x00000080  user 0x00000000  ACC core 0 power control
+0x02098004  SVC 0x00000080  user 0x00000000  ACC core 1 power control
+0x0208900c  SVC 0x00003000  user 0x000000a4  SAW2 core 0 SPM status
+0x0209900c  SVC 0x00270315  user 0x000000a4  SAW2 core 1 SPM status
+0x02089008  SVC 0x0000001f  user 0x000000a4  SAW2 core 0 CFG
+0x02099008  SVC 0x0000001f  user 0x000000a4  SAW2 core 1 CFG
+0x0200a028  SVC 0x00005d22  user 0x00000000  DGT count (banked)
+0x0208a028  SVC 0x00005d22  user 0x00000000  DGT count (core 0)

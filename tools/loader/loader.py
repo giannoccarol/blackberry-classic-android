@@ -175,8 +175,9 @@ def build(args):
                       [("ATAGS", plan.ATAGS_PA, len(tags)), ("zImage", plan.ZIMAGE_PA, len(zimage))]
                       + ([("initramfs", plan.INITRD_PA, len(initrd))] if initrd else []))
     ranges = [(wa.pa, wa.length), (zbuf.pa, zbuf.length)] + ([(ibuf.pa, ibuf.length)] if initrd else [])
-    param = plan.param_block(wa.pa, code_va, gicd_va, ranges, copies, [],
-                             0 if args.no_crumb else plan.CRUMB_PA)
+    # kick the apps watchdog right before the jump: the kernel starts with 55 s
+    param = plan.param_block(wa.pa, code_va, gicd_va, ranges, copies, [(plan.WDT0_RST_PA, 1)],
+                             0 if args.no_crumb else plan.CRUMB_PA, args.reset_at)
 
     wa.write(plan.WA_TABLE, plan.first_level_table(code_va, code_pa, len(code)))
     wa.write(plan.WA_PARAM, param)
@@ -196,6 +197,8 @@ def build(args):
     print("ATAGS       %d bytes -> %#010x" % (len(tags), plan.ATAGS_PA))
     print("Linux RAM   %s" % plan.describe(mem))
     print("cmdline     %s" % args.cmdline)
+    if args.reset_at:
+        print("reset at    %#x: %s" % (args.reset_at, plan.PROGRESS[args.reset_at]))
     print("entries     core 0 %#x (GIC %d), core 1 %#x (GIC %d)"
           % (code_va + info["cpu0_entry"], plan.CLOCK_IRQ, code_va + info["cpu1_entry"], plan.PARK_IRQ))
     return wa, code_va, info
@@ -230,10 +233,15 @@ def main():
     ap.add_argument("--zimage", required=True)
     ap.add_argument("--initrd")
     ap.add_argument("--cmdline", default=plan.DEFAULT_CMDLINE)
+    ap.add_argument("--cmdline-extra", default="", help="appended to the command line")
+    ap.add_argument("--reset-at", type=lambda v: int(v, 0), default=0,
+                    help="reset the phone (PS_HOLD) when takeover.S reaches this progress value")
     ap.add_argument("--no-crumb", action="store_true", help="do not write the progress word at %#x" % plan.CRUMB_PA)
     ap.add_argument("--go", action="store_true", help="really stop QNX and start Linux")
     ap.add_argument("--delay", type=int, default=20, help="seconds before --go acts (default 20)")
     args = ap.parse_args()
+    if args.cmdline_extra:
+        args.cmdline = args.cmdline + " " + args.cmdline_extra
     try:
         wa, code_va, info = build(args)
         if not args.go:

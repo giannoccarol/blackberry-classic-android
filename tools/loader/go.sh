@@ -14,7 +14,8 @@
 # 3. runs loader.py --go: QNX stops within a millisecond. There is no way back but a
 #    reset; tools/loader/crumbs.py tells afterwards how far it got.
 # Every step is logged to go.log next to this script (readable from BB10 if it stops
-# before the jump).
+# before the jump). Extra loader.py arguments, if any, are read from go.args next to it
+# (one line, no quotes), e.g. "--reset-at 0x109" or "--cmdline-extra classic_reset=board".
 
 D=/accounts/devuser/loader
 LOG=$D/go.log
@@ -51,9 +52,10 @@ until screen_on; do
 	if [ $i -ge 300 ]; then log "screen still off after 5 min: giving up"; exit 1; fi
 	sleep 1
 done
-log "screen on; starting the loader"
+EXTRA=$(cat $D/go.args 2>/dev/null)
+log "screen on; starting the loader ${EXTRA:+with $EXTRA}"
 sync
 on -u 100:132 -A io,allow,nonroot -A interrupt,allow,nonroot -A mem_lock,allow,nonroot \
 	-A mem_phys,allow,nonroot -e PYTHONHOME=/usr /base/usr/bin/python3.2 $D/loader.py \
-	$ARGS --go --delay 0 >> $LOG 2>&1
+	$ARGS $EXTRA --go --delay 0 >> $LOG 2>&1
 log "loader.py returned $?: QNX was not stopped"

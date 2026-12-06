@@ -42,6 +42,9 @@ INITRD_PA = 0x83000000
 FB_PA, FB_SIZE = 0x8F000000, 0x206000
 CRUMB_PA = 0xBFE00000
 GICD_PA, GICC_PA = 0x02000000, 0x02002000
+PSHOLD_PA = 0x00800820   # TLMM PSHOLD_CTL_SU: writing 0 resets the phone (msm_restart)
+WDT0_RST_PA = 0x0208A038  # apps watchdog of core 0, kick: write 1 (bites 55 s after the last
+                          # kick; BB10 kicks it from its bark interrupt, which stops with QNX)
 CLOCK_IRQ = 18          # QNX's clock interrupt, core 0 only
 PARK_IRQ = 47           # PM8018_SEC_IRQ_106: free on the Classic
 PARK_TIMEOUT = 50000000  # loop turns waiting for core 1 (about a second or two)
@@ -68,7 +71,7 @@ P = dict(MAGIC=0x000, VERSION=0x004, GO=0x008, PROGRESS=0x00c, PARKED=0x010,
          GICD_VA=0x028, CLOCK_IRQ=0x02c, ENTRY=0x030, MACH=0x034, ATAGS=0x038,
          CRUMB_PA=0x03c, GICD=0x040, GICC=0x044, IRQ1=0x048, TIMEOUT=0x04c,
          NRANGE=0x050, RANGE=0x054, NCOPY=0x094, COPY=0x098, NWRITE=0x118, WRITE=0x11c,
-         END=0x15c)
+         RESET_AT=0x15c, PSHOLD=0x160, END=0x164)
 PARAM_SIZE = 0x200
 MAGIC = 0x444C4C43
 VERSION = 1
@@ -173,9 +176,12 @@ def first_level_table(code_va, code_pa, code_size):
     return struct.pack("<4096I", *entries)
 
 
-def param_block(wa_pa, code_va, gicd_va, ranges, copies, writes, crumb_pa=CRUMB_PA):
+def param_block(wa_pa, code_va, gicd_va, ranges, copies, writes, crumb_pa=CRUMB_PA, reset_at=0):
     """ranges: [(pa, len)]; copies: [(src_pa, dst_pa, data)] (data padded to 4 for sums);
-    writes: [(pa, value)]."""
+    writes: [(pa, value)]; reset_at: progress value (PROGRESS) at which takeover.S resets
+    the phone through PS_HOLD, 0 for never."""
+    if reset_at and reset_at not in PROGRESS:
+        raise PlanError("reset_at %#x is not a progress value" % reset_at)
     if len(ranges) > MAX_RANGES or len(copies) > MAX_COPIES or len(writes) > MAX_WRITES:
         raise PlanError("too many ranges, copies or writes")
     b = bytearray(PARAM_SIZE)
@@ -197,6 +203,7 @@ def param_block(wa_pa, code_va, gicd_va, ranges, copies, writes, crumb_pa=CRUMB_
     put(P["NWRITE"], len(writes))
     for i, (pa, val) in enumerate(writes):
         put(P["WRITE"] + 8 * i, pa, val)
+    put(P["RESET_AT"], reset_at, PSHOLD_PA)
     return bytes(b)
 
 

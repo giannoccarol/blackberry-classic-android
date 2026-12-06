@@ -189,6 +189,15 @@ class Param(unittest.TestCase):
                          [0x85000000, plan.ZIMAGE_PA, len(data), plan.sum32(data)])
         self.assertEqual([u("NWRITE"), u("WRITE"), u("WRITE", 1)], [1, 0x12500140, 0])
 
+    def test_reset_at(self):
+        b = plan.param_block(0x84500000, 0x71300000, 0x40001000, [], [], [], reset_at=0x109)
+        u = lambda name: struct.unpack_from("<I", b, plan.P[name])[0]
+        self.assertEqual((u("RESET_AT"), u("PSHOLD")), (0x109, plan.PSHOLD_PA))
+        b = plan.param_block(0x84500000, 0x71300000, 0x40001000, [], [], [])
+        self.assertEqual(struct.unpack_from("<I", b, plan.P["RESET_AT"])[0], 0)
+        self.assertRaises(plan.PlanError, plan.param_block, 0x84500000, 0x71300000, 0x40001000,
+                          [], [], [], reset_at=0x123)
+
     def test_sum32(self):
         data = struct.pack("<3I", 0xFFFFFFFF, 2, 0x80000000)
         self.assertEqual(plan.sum32(data), (0xFFFFFFFF + 2 + 0x80000000) & 0xFFFFFFFF)

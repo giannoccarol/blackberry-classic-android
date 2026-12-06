@@ -5,7 +5,8 @@
 # Android USB gadget. PID 1 must never exit, so it ends in a sleep loop.
 #
 # Progress word for tools/loader/crumbs.py (0xbfe00000): 0x200 user space reached,
-# 0x201 USB serial gadget enabled.
+# 0x201 USB serial gadget enabled. With classic_reset=user on the kernel command line it
+# resets the phone (PS_HOLD) right after the mounts instead.
 
 export PATH=/system/bin
 export HOME=/
@@ -15,6 +16,11 @@ mount -t devtmpfs devtmpfs /dev 2>/dev/null    # without devtmpfs the static nod
 mount -t tmpfs tmpfs /tmp
 
 devmem 0xbfe00000 32 0x200 2>/dev/null
+
+# classic_reset=user: reset the phone now (PS_HOLD low), to show that user space ran
+case " $(cat /proc/cmdline) " in
+*" classic_reset=user "*) devmem 0x00800820 32 0 ;;
+esac
 
 say() {
 	echo "classic-init: $*" > /dev/kmsg

@@ -60,18 +60,22 @@ from identity-mapped code, and jump to the kernel.
   enabled in GICD_ISENABLER0).
 - **Every device interrupt targets core 0** (GICD_ITARGETSR); core 1 gets only QNX's IPIs and
   its own timer. GIC: one distributor at 0x02000000, 288 interrupts, 2 CPU interfaces.
-- **The Krait power and timer blocks are hidden from QNX**: core 0 and core 1 ACC read all 0,
-  every SAW2 register reads 0xa4, and core 0's timer block (0x0208A000, which BB10's
-  watchdog process maps) reads 0 everywhere, counters included. TrustZone protects them.
-  So the MSM8960 kernel's way of starting core 1 (writes to ACC) is not open to us, and
-  neither is checking the apps watchdog's state from here. No violation was logged.
+- **The Krait power and timer blocks read as constants from a user process**: ACC all 0,
+  every SAW2 register 0xa4, the timer block 0 everywhere, counters included. At first
+  taken for TrustZone protection; **corrected** after the first real start: read from a
+  handler in SVC mode (`tools/phase1/tmrprobe.py`, `svcpeek.py`, raw output in
+  [results/svcpeek-sqc100-1-10.3.3.3216.txt](../../results/svcpeek-sqc100-1-10.3.3.3216.txt))
+  they show real values: running timers, ACC power control 0x80 on both cores, SAW2
+  status. Only unprivileged accesses are refused, so Linux sees them.
+- **Apps watchdog** (WDT0 of core 0, 0x0208A038): bark time 0x18ff38 (50 s), bite time
+  0x1b7f24 (55 s), status counting; WDT1 unused (all 0). BB10's `watchdog` process cannot
+  reach it from user mode either: the kick that counts is the one in its bark interrupt
+  handler ("Kicked from bark isr"). With QNX stopped nobody kicks, hence the reset of the
+  first real start. Kick: write 1 to 0x0208A038, in a privileged mode.
 - BB10's `watchdog` process kicks the "AP" (Krait) watchdog and the charger's "thermal" one
   every 40 s; its PMIC watchdog and GPIO "kill switch" are not enabled on this phone. It
   can disable them itself (`-d <mask>`). The charger watchdog does not reset the phone: on
-  expiry the charger falls back to autonomous mode (Linux disables it at probe). Whether
-  the AP watchdog really bites will show in the first loader test: with QNX stopped nothing
-  kicks it, so a reset some seconds later would be the answer (and a free way back to
-  BB10 while testing).
+  expiry the charger falls back to autonomous mode (Linux disables it at probe).
 
 Plan for core 1: point an unused device interrupt at core 1 and attach our handler to it;
 core 1 then enters our code in SVC mode, like core 0 does with the clock interrupt, and
@@ -195,7 +199,10 @@ the kernel started and stopped before the screen, or the display path failed.
 
 Next: find the step where it stops by resetting the phone on purpose at a chosen step
 (PS_HOLD low, 0x00800820, as the kernel's `msm_restart` does): an immediate reset means the
-run got there, a reset about 40 s later means it stopped before.
+run got there, a reset some 55 s later (the watchdog) means it stopped before. Now in:
+`loader.py --reset-at <progress value>` (takeover.S), `classic_reset=map_io|irq|board|display`
+(kernel board file), `classic_reset=user` (`/init`). The loader also kicks the watchdog
+right before the jump, and the board file kicks it at map_io and every 10 s.
 
 ## Still to solve
 

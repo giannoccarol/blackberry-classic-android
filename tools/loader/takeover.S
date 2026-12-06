@@ -27,6 +27,10 @@
 @
 @ Progress goes to P_PROGRESS (core 0) and P_PARKED (core 1), and P_PROGRESS also to
 @ P_CRUMB_PA when set, a fixed address that can be read back from BB10 after a reset.
+@ A watchdog reset turns into a hard one on the next boot (BB10's reset_cause), which
+@ wipes RAM; so the run can also reset the phone on purpose when progress reaches
+@ P_RESET_AT, through PS_HOLD as the kernel's msm_restart does: a reset right away means
+@ that step was reached.
 @
 @ The set/way loop follows the cache maintenance example in the ARM Architecture
 @ Reference Manual (ARMv7-A/R, "Performing cache maintenance operations").
@@ -65,7 +69,9 @@
 	.equ P_COPY,       0x098	@ 8 x (src pa, dst pa, len, sum)
 	.equ P_NWRITE,     0x118
 	.equ P_WRITE,      0x11c	@ 8 x (pa, value)
-	.equ P_END,        0x15c
+	.equ P_RESET_AT,   0x15c	@ progress value at which to reset the phone (0: never)
+	.equ P_PSHOLD,     0x160	@ PS_HOLD control register: writing 0 resets the phone
+	.equ P_END,        0x164
 
 	.equ MAGIC,        0x444c4c43	@ "CLLD"
 
@@ -84,7 +90,7 @@
 	.equ GICD_ITARGETSR, 0x800
 	.equ GICC_EOIR,      0x010
 
-@ progress word: r4 = parameter block (physical), clobbers r0, r1
+@ progress word: r4 = parameter block (physical), clobbers r0, r1 (and lr if it resets)
 	.macro crumb val
 	movw	r0, #(\val & 0xffff)
 	movt	r0, #(\val >> 16)
@@ -93,6 +99,9 @@
 	cmp	r1, #0
 	strne	r0, [r1]
 	dsb
+	ldr	r1, [r4, #P_RESET_AT]
+	cmp	r1, r0
+	bleq	reset_now
 	.endm
 
 @ MMU, caches and branch prediction off, then drop instruction cache, predictor and TLB
@@ -281,6 +290,12 @@ cpu0_phys:
 	ldr	r3, [r4, #P_ENTRY]
 	bx	r3
 
+@ drop PS_HOLD: the PMIC resets the phone at once
+reset_now:
+	ldr	r1, [r4, #P_PSHOLD]
+	mov	r0, #0
+	str	r0, [r1]
+	dsb
 halt:
 	wfe
 	b	halt

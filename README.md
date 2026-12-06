@@ -67,12 +67,13 @@ Measured on a Classic SQC100-1 (board rev 11) with OS 10.3.3.3216.
   runs. Trying it from a running BB10 does not work: BB10's clock driver and ours fight
   over the same registers.
 - Second core: QNX sends every device interrupt to core 0, but an unused interrupt pointed
-  at core 1 runs our handler there; so both cores can be stopped. The Krait power and
-  watchdog registers are hidden from QNX by TrustZone.
+  at core 1 runs our handler there; so both cores can be stopped. The Krait power, timer
+  and watchdog registers read only from privileged mode.
 - The loader is written and tested on the PC, and its dry run works on the phone
   (allocations, mappings, plan; QNX untouched): it stops QNX on both cores from two
   interrupt handlers, parks core 1, copies kernel, initramfs and ATAGS into place and
-  jumps. Never started yet. [docs/phase1/loader.md](docs/phase1/loader.md)
+  jumps. First real start: QNX stopped, Linux did not show, the apps watchdog reset the
+  phone; now finding where it stops. [docs/phase1/loader.md](docs/phase1/loader.md)
 - The phase 1 initramfs is built (mksh, toybox, bionic; a shell on a USB serial port when
   the kernel has USB). [docs/phase1/initramfs.md](docs/phase1/initramfs.md)
 - Next: USB in the kernel (clocks, PHY, gadget devices), and the first real start.

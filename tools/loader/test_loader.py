@@ -74,7 +74,7 @@ class Build(unittest.TestCase):
         a = A()
         a.code, a.info, a.zimage = self.files["takeover.bin"], self.files["takeover.json"], self.files["zImage"]
         a.initrd = self.files["initrd"] if initrd else None
-        a.cmdline, a.no_crumb = plan.DEFAULT_CMDLINE, False
+        a.cmdline, a.no_crumb, a.reset_at = plan.DEFAULT_CMDLINE, False, 0
         return a
 
     def test_build(self):
@@ -113,6 +113,9 @@ class Build(unittest.TestCase):
         # page table: the code's MiB at code_va goes to the code's physical MiB
         entry = struct.unpack_from("<I", wa.data, plan.WA_TABLE + 4 * (code_va >> 20))[0]
         self.assertEqual(entry & 0xFFF00000, (wa.pa + plan.WA_CODE) & 0xFFF00000)
+        # the apps watchdog is kicked before the jump
+        self.assertEqual((w(plan.P["NWRITE"]), w(plan.P["WRITE"]), w(plan.P["WRITE"] + 4)),
+                         (1, plan.WDT0_RST_PA, 1))
         self.assertEqual(bytes(wa.data[plan.WA_CODE:plan.WA_CODE + len(self.code)]), self.code)
 
     def test_no_initrd(self):
