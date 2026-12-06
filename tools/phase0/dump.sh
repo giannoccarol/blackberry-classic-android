@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Phase 0: read-only copy of everything Android must never lose or must learn from.
 #
-#   tools/phase0/dump.sh OUTDIR [emmc] [boot] [info] [config] [hwio]
+#   tools/phase0/dump.sh OUTDIR [emmc] [boot] [info] [config] [hwio] [drivers]
 #
-# With no step names it runs all five.
+# With no step names it runs all six.
 #
 # Copies, from a rooted BlackBerry Classic running BB10:
 #   - every eMMC region before user0 (RIM partition table, nvram0, cal_work0, the unnamed gap
@@ -14,7 +14,9 @@
 #     mount table and the root package listing. The OS file system is not readable as plain
 #     QNX6 from the os0 copy (compressed, maybe encrypted), so these come from the running phone;
 #   - the bootloader's GPIO table (`hwioconfig` RAM page), read through the address space of a
-#     driver that maps it (/proc/PID/as), since the phone's dd cannot seek past 2 GiB in /dev/mem.
+#     driver that maps it (/proc/PID/as), since the phone's dd cannot seek past 2 GiB in /dev/mem;
+#   - the OS drivers and services (/base/bin, /base/sbin, /base/lib/dll, /base/usr/sbin) and
+#     the SDIO library, to read the GPIO IDs and bus choices the drivers make. About 65 MB.
 #
 # Only reads: dd from the /dev/emmc nodes, tar, cat, pidin, ls, slog2info. Each region is checked
 # with cksum on the phone and on the PC; a region that BB10 writes while we copy (nvram0,
@@ -24,9 +26,9 @@
 set -euo pipefail
 
 tools=$(cd "$(dirname "$0")/.." && pwd)
-out=${1:?usage: $0 OUTDIR [emmc] [boot] [info] [config] [hwio]}
+out=${1:?usage: $0 OUTDIR [emmc] [boot] [info] [config] [hwio] [drivers]}
 shift
-steps=${*:-emmc boot info config hwio}
+steps=${*:-emmc boot info config hwio drivers}
 mkdir -p "$out"
 cd "$out"
 
@@ -135,6 +137,13 @@ dump_hwio() {
   log "hwioconfig.bin: $(stat -c %s hwioconfig.bin) bytes"
 }
 
+dump_drivers() {
+  log "copying /base/bin, /base/sbin, /base/lib/dll, /base/usr/sbin and libsdio-msm8960.so"
+  echo 'cd / && /usr/bin/tar -cf - base/bin base/sbin base/lib/dll base/usr/sbin base/lib/libsdio-msm8960.so' \
+    | root > drivers.tar
+  log "drivers.tar: $(tar -tf drivers.tar | grep -vc '/$') entries, $(stat -c %s drivers.tar) bytes"
+}
+
 log "phase 0 dump into $out: $steps"
 echo "uname -a" | root > uname.txt
 fail=0
@@ -145,6 +154,7 @@ for step in $steps; do
     info) dump_info ;;
     config) dump_config ;;
     hwio) dump_hwio ;;
+    drivers) dump_drivers ;;
     *) log "unknown step $step"; exit 2 ;;
   esac
 done

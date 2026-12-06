@@ -33,6 +33,13 @@ NAMES = {
     212: "ONM_RST_N (trackpad reset)",
     213: "ONM_MOTION_N (trackpad motion)",
     214: "ONM_SHDN (trackpad shutdown)",
+    92: "SPARK_INT_N (audio chip interrupt)",
+    93: "BT_EN (Bluetooth enable)",
+    94: "BT_REQ_AP_WAKE (Bluetooth wakes the host)",
+    95: "BT_WAKE_GPIO (host wakes Bluetooth)",
+    215: "CAM_PWR_EN (camera power)",
+    281: "SPARK_CLOCK (audio chip clock, pad ID)",
+    429: "USB OTG supply enable (ldo config)",
 }
 
 

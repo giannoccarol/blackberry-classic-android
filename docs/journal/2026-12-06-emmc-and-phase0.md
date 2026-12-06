@@ -119,8 +119,23 @@ table, the root package files and the `deckard` installer package (read-only, ab
   logged), ID 429 = GPIO 98 (the USB OTG pin of the regulator config).
 - `libwlansdio.so` (copied) only wraps `libsdio-msm8960.so`, which picks the SDCC.
 
+## Drivers
+
+- The phone's grep does not match inside binaries, so `dump.sh drivers` copies `/base/bin`,
+  `/base/sbin`, `/base/lib/dll`, `/base/usr/sbin` and `libsdio-msm8960.so` (66 MB) and the
+  search runs on the PC.
+- Drivers that name their pins: Bluetooth (BT_EN 93 = GPIO 80, BT_REQ_AP_WAKE 94 = 15,
+  BT_WAKE_GPIO 95 = 38), camera (CAM_PWR_EN 215 = GPIO 78; three more IDs are not in the
+  Classic table), audio (SPARK_INT_N 92 = GPIO 43, SPARK_CLOCK pad 281 = GPIO 52). So the
+  "spark" device at i2c9/0x40 is the audio chip.
+- `libsdio-msm8960.so` only names SDC4 in its debug messages: Wi-Fi on SDCC4, inferred.
+  `pidin mem` of io-pkt shows a 16 KiB mapping at 0x124C2000, which is no SDCC base in the
+  kernel's MSM8960 list.
+- Fixed: the microSD "base" 0x12182000 from the system page is SDC3's BAM block; the
+  controller is at 0x12180000.
+
 ## Next
 
-- Name the remaining GPIO IDs from their drivers; copy `libsdio-msm8960.so`.
+- Name the remaining 21 GPIO IDs (sensors, NFC, hall, backlight supply).
 - Test a hook package that only writes to the log.
 - Check that crypto domain 0 files on user0 are plain sectors on uda0.

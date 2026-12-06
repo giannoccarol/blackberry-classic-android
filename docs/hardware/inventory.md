@@ -24,7 +24,7 @@ Labels follow [METHOD.md](../../METHOD.md): verified, inferred, unknown.
 | SoC | Qualcomm MSM8960, 2x Krait 1512 MHz | | syspage | verified |
 | PMIC | PM8921 family: keypad, LEDs, regulators, ADC | BB10 drivers `keypad-pm892x`, `pmic8921_led`, `ldo-pm892x`; the LED config names PMIC8922 registers | args, boot | inferred |
 | eMMC | Toshiba 16 GB, see [emmc.md](emmc.md) | SDCC1 at 0x12400000, IRQ 136, 8-bit | syspage | verified |
-| microSD | | SDCC3 at 0x12182000, IRQ 134, 4-bit | syspage, args | verified |
+| microSD | | SDCC3, IRQ 134, 4-bit. BB10 lists 0x12182000, which the Linux 3.4 MSM8960 code calls the BAM block of SDC3 (controller at 0x12180000) | syspage, args, kernel source | verified |
 | USB | ChipIdea HS controller, device and host | 0x12500000, IRQ 132; PHY tuning A=0x44 B=0x3B C=0x34 D=0x13 (Classic values) | args, boot | verified |
 | Debug UART | serial console of BB10 | GSBI9 UART-DM at 0x1A140000 | args, boot | verified |
 | Display | Innolux 720x720 LCD, part LCD-58807-001, panel ID 0x310F | MIPI DSI. The bootloader powers the panel and shows the splash; BB10 then skips the panel init | log | verified |
@@ -32,8 +32,8 @@ Labels follow [METHOD.md](../../METHOD.md): verified, inferred, unknown.
 | Touch | Synaptics (BB10 probes Atmel first) | I2C bus 11, address 0x67, 2492x2492 touch units for the 720x720 panel; reset GPIO 89, interrupt GPIO 67 | os, log | verified |
 | Keyboard | 6x8 matrix on the PMIC keypad controller | see [Keyboard](#keyboard) | os, args | verified |
 | Trackpad | optical navigation module ("onm"), read by the keypad driver | I2C bus 2, address 0x3B. Motion interrupt GPIO 7, reset GPIO 18, shutdown GPIO 11. Its settings use the "squal" and "shutter" registers of optical finger navigation sensors (part **inferred**: Avago/PixArt OFN family) | os, boardinfo | verified |
-| Wi-Fi | Broadcom BCM4334, BB10 driver `bcm_dhd` | SDIO (chip ID 0x16234334); which SDCC is **unknown** (set in `libsdio-msm8960.so`, not copied yet). Enable GPIO 79 (WLAN_EN), interrupt GPIO 42 (WLAN_INT_N). Firmware `firmware_bcm4334.bin`, calibration ini taken from the phone's NVRAM, SAR table per device | log, os | verified |
-| Bluetooth | Broadcom BCM4334 | GSBI6 UART-DM at 0x16540000, IRQ 188; firmware `BCM_BCM4334_R044_Nevada.hcd` | args | verified |
+| Wi-Fi | Broadcom BCM4334, BB10 driver `bcm_dhd` | SDIO (chip ID 0x16234334), on SDCC4 (**inferred**: the debug messages of `libsdio-msm8960.so` only name SDC4; in Linux 0x121C0000, IRQ SPI 101). The io-pkt process also maps 0x124C2000 (16 KiB, block **unknown**). Enable GPIO 79 (WLAN_EN), interrupt GPIO 42 (WLAN_INT_N). Firmware `firmware_bcm4334.bin`, calibration ini taken from the phone's NVRAM, SAR table per device | log, os | verified |
+| Bluetooth | Broadcom BCM4334 | GSBI6 UART-DM at 0x16540000, IRQ 188; enable GPIO 80, wake GPIO 38, host wake GPIO 15; firmware `BCM_BCM4334_R044_Nevada.hcd` | args, hwioconfig | verified |
 | Accelerometer | ST LIS3DSH | I2C bus 12, address 0x1D; interrupt GPIO **unknown** | os, log | verified |
 | Magnetometer | Aichi AMI306R | I2C bus 12, address 0x0E | os, log | verified |
 | Gyroscope | InvenSense MPU3050 (config also lists ST R3GD20 at 0x6A) | I2C bus 12, address 0x69 | os, log | verified |
@@ -42,11 +42,11 @@ Labels follow [METHOD.md](../../METHOD.md): verified, inferred, unknown.
 | Fuel gauge | | I2C bus 3, address 0x36 | boardinfo | verified (declared) |
 | Wireless charging | receiver | I2C bus 3, address 0x39 | boardinfo | verified (declared) |
 | Camera flash | | I2C bus 8, address 0x4A | boardinfo | verified (declared) |
-| "spark" | **unknown** part (also has its own regulator, `spark_ldo`) | I2C bus 9, address 0x40 | boardinfo, boot | verified (declared) |
+| "spark" | audio chip driven by the BB10 audio driver `deva-ctrl-msm` (codec, **inferred**); own regulator `spark_ldo` | I2C bus 9, address 0x40; interrupt GPIO 43; clock pad GPIO 52 | boardinfo, boot, hwioconfig | verified |
 | Hall sensor | holster detection | **unknown** | log | verified |
 | NFC | chip at I2C address 0x76 | I2C bus 8 | log | verified; part **inferred** Broadcom BCM2079x (usual address 0x76) |
 | SlimPort | Analogix ANX7808 (video out over USB) | I2C bus 10 | log, args | verified |
-| Rear camera | OmniVision OV8835 | I2C bus 4, address 0x36 | log, boardinfo | verified |
+| Rear camera | OmniVision OV8835 | I2C bus 4, address 0x36; camera power enable GPIO 78 | log, boardinfo, hwioconfig | verified |
 | Front camera | part **unknown** | I2C bus 4, address 0x07 | boardinfo | verified (declared) |
 | Vibrator | MSM8960 vibrator | BB10 driver `vib-8960` | args | verified |
 | LEDs | RGB notification LED on the PMIC | colour values in `led-classic.conf` | boot | verified |
@@ -93,11 +93,20 @@ the value BB10 logs.
 | 79 | WLAN_EN | Wi-Fi enable | log, hwioconfig | verified |
 | 89 | TSCRN_RST_N | touch reset | log, hwioconfig + touch driver | verified |
 | 98 | | USB OTG supply enable | ldo config, hwioconfig (ID 429) | verified |
+| 15 | BT_REQ_AP_WAKE | Bluetooth wakes the host | hwioconfig + bt-bcm.so | verified |
+| 38 | BT_WAKE_GPIO | host wakes Bluetooth | hwioconfig + bt-bcm.so | verified |
+| 43 | SPARK_INT_N | audio chip interrupt | hwioconfig + deva-ctrl-msm.so | verified |
+| 52 | SPARK_CLOCK | audio chip clock (pad ID 281) | hwioconfig + deva-ctrl-msm.so | inferred |
+| 78 | CAM_PWR_EN | camera power enable | hwioconfig + camera2-qcom | verified |
+| 80 | BT_EN | Bluetooth enable | hwioconfig + bt-bcm.so | verified |
+
+Some IDs that drivers ask for are not in the Classic's table: the camera's CAM_1V2_EN (195),
+CAM_RST_N (34) and ISP_INT_N (10), and the audio chip's SPARK_POWER (282, present only for
+other board revisions). On this board those signals are absent or driven another way.
 
 Pins the board declares but whose user we have not named yet (ID -> GPIO): 11->106,
-13->72, 15->10, 20->22, 23->58, 48->76, 58->69, 92->43, 93->80, 94->15, 95->38, 162->53,
-192->97, 210->0, 215->78, 250->2, 252->55, 281->52, 394->68, 404->107, 417->24, 419->23,
-420->39, 433->19, 434->3, 435->91, 436->35. The hall sensor (`PROX_SW_N`) and the backlight
+13->72, 15->10, 20->22, 23->58, 48->76, 58->69, 162->53, 192->97, 210->0, 250->2, 252->55,
+394->68, 404->107, 417->24, 419->23, 420->39, 433->19, 434->3, 435->91, 436->35. The hall sensor (`PROX_SW_N`) and the backlight
 supply (`LMU_VDD_PWR_EN`) are among them; their drivers load the ID in a way the script
 does not follow yet.
 
@@ -137,6 +146,6 @@ The file says it is written for board r085; the Classic reuses it.
 
 ## Still to find
 
-Names of the remaining GPIO IDs (sensors, NFC, Bluetooth, hall, backlight supply); the Wi-Fi
-SDCC, chosen in `libsdio-msm8960.so` (`libwlansdio.so` only wraps it); part numbers of the
-trackpad, front camera, fuel gauge, "spark" and the audio codec.
+Names of the remaining 21 GPIO IDs (sensor, NFC, hall and backlight-supply pins are among
+them; their drivers do not name the pin next to the call); confirmation of SDCC4 for Wi-Fi;
+part numbers of the trackpad, front camera, fuel gauge and the "spark" audio chip.
