@@ -1,0 +1,26 @@
+# First real start of tools/loader, Classic SQC100-1, OS 10.3.3.3216, 2026-12-06
+# zImage: classic branch 14492177 (devtmpfs); initramfs: tools/initramfs (2476221 bytes)
+# Phone clock GMT.
+
+## go.log
+17:53:50 go.sh started; waiting for the USB cable to be unplugged
+17:56:47 USB unplugged: cable_type::None
+usbd_state::DEVICE_STATE_REMOVED
+17:56:55 screen on; starting the loader
+
+## seen on the phone
+The picture BB10 showed stayed on the screen, frozen; then the phone restarted by itself
+and BB10 came up normally (QNX boot time 17:57:50).
+
+## after the restart
+crumbs.py: 0xbfe00000: 0x0 (not a loader progress word)
+work area 0x86404000 (parameter block, table, ATAGS): all zero; copy destinations
+0x82000000, 0x83000000: zero; 0x80200100, 0x80208000: boot loader / QNX data.
+
+BB10 reset history (slog2info, reset_cause), latest first:
+Reset 13: Reset Cause = 0x00000505 sw requested; PMIC Reset Reason = 0x0406940d;
+  ASIC Reset Reason = 0x11088000; Reset Initiator = reset-cause;
+  Reason = hard reset following soft reset; Reboot type = SHUTDOWN_REBOOT;
+  is_hard_after_soft = 1
+Reset 12: Reset Cause = 0x00000502 watchdog; PMIC Reset Reason = 0x0405928d;
+  ASIC Reset Reason = 0x01090000; Reset Initiator = unknown; trustzone reset type = 0

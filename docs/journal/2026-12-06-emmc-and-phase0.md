@@ -290,12 +290,22 @@ table, the root package files and the `deckard` installer package (read-only, ab
   wants clocks from a clock framework the board file does not start, the PHY regulators,
   and the cable state from the PMIC.
 
+## First real start
+
+- `go.sh` started the loader at 17:56:55 (cable out, screen on). BB10's picture froze, the
+  apps watchdog reset the phone about 40 s later, then BB10's `reset_cause` forced a hard
+  reset ("hard reset following soft reset"), which wiped RAM: progress word, work area and
+  copies all gone. QNX did stop; where our run stopped is not known.
+- After the restart: Development Mode off, first SSH refused until `blackberry-connect` was
+  started again (now written in the workspace AGENTS.md).
+
 ## Next
 
 - USB in the kernel (dummy clocks plus the real USB clocks, dummy regulators, cable state
   from the PHY, the three USB devices in the board file).
-- First `--go`: tests the takeover, the display path and whether the AP watchdog bites;
-  judged by the screen and by the progress word (0x200 when user space runs).
+- Find where the run stops: reset on purpose (PS_HOLD) at a chosen step of takeover.S, of
+  the kernel and of /init; an immediate reset means that step was reached.
+- The apps watchdog: how BB10 kicks it, so that Linux can.
 - Hook action: wait for root, start the loader, escape key.
 - Last 8 pin IDs: follow the sensor config structure, or read the pins' state on the phone.
 - Check that crypto domain 0 files on user0 are plain sectors on uda0.

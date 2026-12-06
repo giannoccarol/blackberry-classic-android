@@ -86,7 +86,7 @@ the handler was attached, before the interrupt was pointed at core 1: an old edg
 on the unused line, delivered as soon as QNX enabled it. So the parking handler must check
 the core number (MPIDR) and return at once on core 0. QNX ran on normally after both runs.
 
-## The loader (tools/loader, 2026-12-06: dry run done on the phone, never started)
+## The loader (tools/loader, 2026-12-06: first real start done, see below)
 
 | File | What it is |
 |---|---|
@@ -174,6 +174,28 @@ With the classic kernel's zImage (4.8 MB) and 2 MiB of random bytes as initramfs
 - The first progress word address (0xbfff6f00) held BB10 data. `pmemscan.py` shows BB10's
   preserved memory is mostly in use; the word moved to 0xbfe00000, inside the largest
   block BB10 leaves zero.
+
+### First real start (2026-12-06)
+
+Raw notes in
+[results/loader-first-go-sqc100-1-10.3.3.3216.txt](../../results/loader-first-go-sqc100-1-10.3.3.3216.txt).
+`go.sh` saw the cable unplugged and the screen on, and started the loader at 17:56:55.
+
+- The screen kept BB10's last picture, frozen; nothing from Linux showed.
+- About 40 s later the **apps watchdog** reset the phone (BB10 reset history: "watchdog").
+  So QNX had stopped (its `watchdog` process would have kicked it), and the watchdog is
+  armed: Linux will have to keep it quiet, or the phone resets about 40 s after the jump.
+- On the next boot BB10's `reset_cause` service saw a soft reset and forced a hard one
+  ("hard reset following soft reset"): RAM was lost, so the progress word, the work area
+  and the copy destinations were all gone. The progress word cannot tell how far a run
+  got when the watchdog ends it.
+
+Not known yet: whether core 1 parked, whether the copies and the jump happened, whether
+the kernel started and stopped before the screen, or the display path failed.
+
+Next: find the step where it stops by resetting the phone on purpose at a chosen step
+(PS_HOLD low, 0x00800820, as the kernel's `msm_restart` does): an immediate reset means the
+run got there, a reset about 40 s later means it stopped before.
 
 ## Still to solve
 
