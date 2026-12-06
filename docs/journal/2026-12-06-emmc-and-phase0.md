@@ -62,9 +62,12 @@ Result:
   power configs. The display, keyboard, touch, sensor, audio and Wi-Fi configs live in the
   OS file system (`/base`, `/etc`).
 - That file system cannot be read from the os0 copy. os0 starts with a plain QNX6 superblock
-  (1 KiB blocks, 500 MiB), but no directory block is in plain text and none of the known
-  config strings appear: the files are encrypted on the eMMC. A QNX6 reader written for this
-  was dropped, since it could not be tested on a readable image.
+  (1 KiB blocks, 500 MiB), but no directory block is in plain text, and the config strings
+  only appear as broken fragments. First guess was encryption; the fragments look more like
+  compressed data (corrected later the same day). `/base` is mounted from `os0t179`, a window
+  that starts at 12 MiB with a `rimh fs-os` header, so the real layout is still **unknown**.
+  A QNX6 reader written for this was dropped, since it could not be tested on a readable
+  image.
 - The system log and the driver command lines gave most of the parts and some wiring:
   [hardware/inventory.md](../hardware/inventory.md). Wi-Fi and Bluetooth are a Broadcom
   BCM4334, not the Qualcomm WCN3660 assumed in the first plan.
@@ -86,8 +89,24 @@ table, the root package files and the `deckard` installer package (read-only, ab
 - The root helper is a system data package with an rcfs image mounted over `/base/bin` by
   the activator: [bb10-boot.md](../bb10-boot.md).
 
+## Board HALs and the board info library
+
+- Files in `/proc/boot` have no section headers, so readelf shows no symbols.
+  `tools/analysis/dynsyms.py` reads the dynamic symbols through the program headers
+  (GNU hash included).
+- `gpio_get_id()` in `libhwio-msm8960.so.1` does not take a name: it looks a 32-bit ID up in
+  17-byte records (ID at +13, board revision range at +10/+11, pin at +0). The table is
+  mapped from the `hwioconfig` RAM page the bootloader fills; no file holds it.
+- `libgetboardinfo.so.1` holds the I2C table of every BB10 board: 32-byte records with a
+  64-bit board mask, name, device ID, bus, address and revision range. The ClassicROW mask
+  comes from the board table (40-byte records, HW ID 0x9600270A). Decoded with
+  `tools/analysis/boardinfo_i2c.py`; every entry we could check elsewhere matched.
+- New: trackpad on i2c2 at 0x3B, backlight on i2c9 at 0x31, cameras on i2c4, temperature
+  sensors, fuel gauge and wireless charging on i2c3. The Wi-Fi driver logs WLAN_EN = 79 and
+  WLAN_INT_N = 42.
+
 ## Next
 
-- Disassemble the board HALs for the addresses and GPIOs still missing.
+- Read the `hwioconfig` page and `libwlansdio.so` on the phone (read-only).
 - Test a hook package that only writes to the log.
 - Check that crypto domain 0 files on user0 are plain sectors on uda0.

@@ -15,8 +15,11 @@ Nothing on the phone changes, apart from script files copied to `/accounts/devus
       ([hardware/inventory.md](hardware/inventory.md))
 - [x] Board configs read from the running phone: keyboard matrix, touch, trackpad and
       sensor buses and addresses
-- [ ] Still missing: trackpad and backlight addresses, sensor interrupt GPIOs, Wi-Fi SDCC
-      and GPIOs, audio codec (next source: disassembly of the board HALs)
+- [x] I2C bus and address of every device BB10 declares for the board, from the board info
+      library; Wi-Fi and touch GPIOs from the log
+- [ ] Remaining GPIOs (trackpad, sensors, NFC, Bluetooth): read the bootloader's
+      `hwioconfig` RAM page on the phone
+- [ ] Wi-Fi SDCC: copy and read `libwlansdio.so`
 - [x] RAM map from the system page ([hardware/ram-map.md](hardware/ram-map.md))
 - [x] How the root package starts at boot ([bb10-boot.md](bb10-boot.md)): system data
       packages mounted over `/base` by the activator

@@ -12,7 +12,10 @@ Sources, all from the phase 0 copy (`tools/phase0/dump.sh`):
 - **syspage**: QNX system page (`pidin syspage=hwinfo`);
 - **os**: OS configs read from the running phone (`/base/etc/system/config`: keypad, mtouch,
   sensor and SlimPort configs; `/base/scripts`), and strings of the board HALs
-  (`tools/phase0/dump.sh config`).
+  (`tools/phase0/dump.sh config`);
+- **boardinfo**: BB10's per-board I2C table in `/proc/boot/libgetboardinfo.so.1`, decoded with
+  `tools/analysis/boardinfo_i2c.py libgetboardinfo.so.1 CLASSICROW 11`. Every entry that
+  could be checked against another source matched (touch, sensors, NFC, SlimPort).
 
 Labels follow [METHOD.md](../../METHOD.md): verified, inferred, unknown.
 
@@ -25,21 +28,26 @@ Labels follow [METHOD.md](../../METHOD.md): verified, inferred, unknown.
 | USB | ChipIdea HS controller, device and host | 0x12500000, IRQ 132; PHY tuning A=0x44 B=0x3B C=0x34 D=0x13 (Classic values) | args, boot | verified |
 | Debug UART | serial console of BB10 | GSBI9 UART-DM at 0x1A140000 | args, boot | verified |
 | Display | Innolux 720x720 LCD, part LCD-58807-001, panel ID 0x310F | MIPI DSI. The bootloader powers the panel and shows the splash; BB10 then skips the panel init | log | verified |
-| Backlight | LM3585 driver chip | I2C, bus from the board info; the HAL falls back to bus 9 | log, os | verified (part); bus **inferred** 9 |
+| Backlight | LM3585 driver chip | I2C bus 9, address 0x31 | log, boardinfo | verified |
 | Touch | Synaptics (BB10 probes Atmel first) | I2C bus 11, address 0x67, 2492x2492 touch units for the 720x720 panel; reset GPIO 89, interrupt GPIO 67 | os, log | verified |
 | Keyboard | 6x8 matrix on the PMIC keypad controller | see [Keyboard](#keyboard) | os, args | verified |
-| Trackpad | optical trackpad, read by the keypad driver | I2C bus 2, address **unknown**; its settings use the "squal" and "shutter" registers of optical finger navigation sensors (part **inferred**: Avago/PixArt OFN family) | os | verified (bus) |
-| Wi-Fi | Broadcom BCM4334, BB10 driver `bcm_dhd` | SDIO (chip ID 0x16234334); which SDCC is **unknown**. Firmware `firmware_bcm4334.bin`, calibration ini taken from the phone's NVRAM, SAR table per device | log, os | verified |
+| Trackpad | optical navigation module ("onm"), read by the keypad driver | I2C bus 2, address 0x3B. GPIOs named ONM_MOTION_N, ONM_RESET_N, ONM_SHDN (numbers **unknown**). Its settings use the "squal" and "shutter" registers of optical finger navigation sensors (part **inferred**: Avago/PixArt OFN family) | os, boardinfo | verified |
+| Wi-Fi | Broadcom BCM4334, BB10 driver `bcm_dhd` | SDIO (chip ID 0x16234334); which SDCC is **unknown** (it is set in `libwlansdio.so`, not copied yet). Enable GPIO 79 (WLAN_EN), interrupt GPIO 42 (WLAN_INT_N). Firmware `firmware_bcm4334.bin`, calibration ini taken from the phone's NVRAM, SAR table per device | log, os | verified |
 | Bluetooth | Broadcom BCM4334 | GSBI6 UART-DM at 0x16540000, IRQ 188; firmware `BCM_BCM4334_R044_Nevada.hcd` | args | verified |
 | Accelerometer | ST LIS3DSH | I2C bus 12, address 0x1D; interrupt GPIO **unknown** | os, log | verified |
 | Magnetometer | Aichi AMI306R | I2C bus 12, address 0x0E | os, log | verified |
 | Gyroscope | InvenSense MPU3050 (config also lists ST R3GD20 at 0x6A) | I2C bus 12, address 0x69 | os, log | verified |
-| Light / proximity | Rohm BH1761 (ISL29028 at 0x44 on board rev 4) | I2C bus 12, address 0x38 | os, log | verified |
+| Light / proximity | Rohm BH1761 (ISL29028 at 0x44 on board rev 4; the board info lists proximity at 0x44) | I2C bus 12, address 0x38 | os, log | verified |
+| Temperature sensors | eight sensors "tsens0" to "tsens7" | I2C bus 3, addresses 0x70 to 0x77 | boardinfo | verified (declared) |
+| Fuel gauge | | I2C bus 3, address 0x36 | boardinfo | verified (declared) |
+| Wireless charging | receiver | I2C bus 3, address 0x39 | boardinfo | verified (declared) |
+| Camera flash | | I2C bus 8, address 0x4A | boardinfo | verified (declared) |
+| "spark" | **unknown** part (also has its own regulator, `spark_ldo`) | I2C bus 9, address 0x40 | boardinfo, boot | verified (declared) |
 | Hall sensor | holster detection | **unknown** | log | verified |
 | NFC | chip at I2C address 0x76 | I2C bus 8 | log | verified; part **inferred** Broadcom BCM2079x (usual address 0x76) |
 | SlimPort | Analogix ANX7808 (video out over USB) | I2C bus 10 | log, args | verified |
-| Rear camera | OmniVision OV8835 | | log | verified |
-| Front camera | | | | unknown |
+| Rear camera | OmniVision OV8835 | I2C bus 4, address 0x36 | log, boardinfo | verified |
+| Front camera | part **unknown** | I2C bus 4, address 0x07 | boardinfo | verified (declared) |
 | Vibrator | MSM8960 vibrator | BB10 driver `vib-8960` | args | verified |
 | LEDs | RGB notification LED on the PMIC | colour values in `led-classic.conf` | boot | verified |
 | Audio | Qualcomm audio; BB10 drives the codec through the modem's CSD layer | codec part **unknown** | log, args | verified (path) |
@@ -50,13 +58,32 @@ they map to MSM8960 GSBI blocks is **inferred** to be one to one, not checked.
 
 | BB10 bus | Devices |
 |---|---|
-| i2c2 | trackpad |
-| i2c8 | NFC (0x76) |
-| i2c9 | backlight LM3585 (inferred), listed for audio |
-| i2c10 | SlimPort ANX7808 |
+| i2c2 | trackpad 0x3B |
+| i2c3 | temperature sensors 0x70-0x77, fuel gauge 0x36, wireless charging 0x39 |
+| i2c4 | front camera 0x07, rear camera 0x36 |
+| i2c8 | camera flash 0x4A, NFC 0x76 |
+| i2c9 | backlight LM3585 0x31, "spark" 0x40; also listed for audio |
+| i2c10 | SlimPort ANX7808 0x38, 0x39, 0x3D, 0x3F, 0x40 |
 | i2c11 | touch, Synaptics 0x67 |
 | i2c12 | sensors: LIS3DSH 0x1D, AMI306R 0x0E, MPU3050 0x69, BH1761 0x38 |
-| i2c3, i2c4 | **unknown** |
+
+"verified (declared)" means BB10 declares the device for this board; we have not seen it
+answer on the bus.
+
+## GPIOs known so far
+
+| GPIO | Use | Source |
+|---|---|---|
+| 42 | Wi-Fi interrupt (WLAN_INT_N) | log |
+| 67 | touch interrupt (TSCRN_INT_N) | log |
+| 79 | Wi-Fi enable (WLAN_EN) | log |
+| 89 | touch reset (TSCRN_RST_N) | log |
+| 98 | USB OTG supply enable | boot |
+
+BB10 drivers ask for GPIOs by a numeric ID with `gpio_get_id()`. The ID-to-pin table is
+not in any file we have: `libhwio` maps it from a RAM page the bootloader fills
+(`hwioconfig` at 0x80281000, see [ram-map.md](ram-map.md)). Reading that page on the
+running phone would give every pin at once.
 
 The sensor axes are not remapped in BB10's config (x, y, z as read).
 
@@ -94,7 +121,6 @@ The file says it is written for board r085; the Classic reuses it.
 
 ## Still to find
 
-Trackpad part and address, backlight address, sensor interrupt GPIOs, Wi-Fi SDCC and its
-power/reset GPIOs, audio codec, front camera. They are not in the plain-text configs; the
-next sources are the board HALs and drivers copied by `dump.sh config` (disassembly) and
-BB10's board info library.
+GPIO numbers of the trackpad, sensors, NFC and Bluetooth (from the `hwioconfig` page);
+Wi-Fi SDCC (from `libwlansdio.so`); part numbers of the trackpad, front camera, fuel gauge,
+"spark" and the audio codec.

@@ -11,8 +11,8 @@
 #   - the boot image file system /proc/boot (board configs, drivers, HALs) as a tar;
 #   - process list with arguments, system page, /dev listing and the system log;
 #   - the OS configs and scripts (/base/etc, /base/scripts), the board HALs and drivers, the
-#     mount table and the root package listing. The OS file system is encrypted on the eMMC,
-#     so these can only be read from the running phone.
+#     mount table and the root package listing. The OS file system is not readable as plain
+#     QNX6 from the os0 copy (compressed, maybe encrypted), so these come from the running phone.
 #
 # Only reads: dd from the /dev/emmc nodes, tar, cat, pidin, ls, slog2info. Each region is checked
 # with cksum on the phone and on the PC; a region that BB10 writes while we copy (nvram0,
