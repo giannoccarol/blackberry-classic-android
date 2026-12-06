@@ -105,8 +105,22 @@ table, the root package files and the `deckard` installer package (read-only, ab
   sensors, fuel gauge and wireless charging on i2c3. The Wi-Fi driver logs WLAN_EN = 79 and
   WLAN_INT_N = 42.
 
+## The bootloader GPIO table
+
+- The phone's `dd` cannot read `/dev/mem` past 2 GiB (32-bit offsets, "Invalid argument").
+  A Python reader did not work either: python3.2 run as root refuses scripts outside the
+  trusted paths, also from stdin. It was dropped.
+- `pidin -p PID mem` of the keypad driver shows `/dev/mem @2896f000 (80281000)`: the page is
+  mapped in its address space, below 2 GiB, so `dd if=/proc/PID/as` reads it.
+- The page has four `HWIO` sections. The 17-byte records are the `gpio_get_id()` table
+  (`tools/analysis/hwioconfig.py`). IDs are small numbers, not name hashes.
+- Trackpad pins from the keypad driver: ONM_SHDN = ID 214 = GPIO 11, ONM_RST_N = ID 212 =
+  GPIO 18, ONM_MOTION_N = ID 213 = GPIO 7. Cross-checks: touch reset ID 21 = GPIO 89 (as
+  logged), ID 429 = GPIO 98 (the USB OTG pin of the regulator config).
+- `libwlansdio.so` (copied) only wraps `libsdio-msm8960.so`, which picks the SDCC.
+
 ## Next
 
-- Read the `hwioconfig` page and `libwlansdio.so` on the phone (read-only).
+- Name the remaining GPIO IDs from their drivers; copy `libsdio-msm8960.so`.
 - Test a hook package that only writes to the log.
 - Check that crypto domain 0 files on user0 are plain sectors on uda0.

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Phase 0: read-only copy of everything Android must never lose or must learn from.
 #
-#   tools/phase0/dump.sh OUTDIR [emmc] [boot] [info] [config]
+#   tools/phase0/dump.sh OUTDIR [emmc] [boot] [info] [config] [hwio]
 #
-# With no step names it runs all four.
+# With no step names it runs all five.
 #
 # Copies, from a rooted BlackBerry Classic running BB10:
 #   - every eMMC region before user0 (RIM partition table, nvram0, cal_work0, the unnamed gap
@@ -12,7 +12,9 @@
 #   - process list with arguments, system page, /dev listing and the system log;
 #   - the OS configs and scripts (/base/etc, /base/scripts), the board HALs and drivers, the
 #     mount table and the root package listing. The OS file system is not readable as plain
-#     QNX6 from the os0 copy (compressed, maybe encrypted), so these come from the running phone.
+#     QNX6 from the os0 copy (compressed, maybe encrypted), so these come from the running phone;
+#   - the bootloader's GPIO table (`hwioconfig` RAM page), read through the address space of a
+#     driver that maps it (/proc/PID/as), since the phone's dd cannot seek past 2 GiB in /dev/mem.
 #
 # Only reads: dd from the /dev/emmc nodes, tar, cat, pidin, ls, slog2info. Each region is checked
 # with cksum on the phone and on the PC; a region that BB10 writes while we copy (nvram0,
@@ -22,9 +24,9 @@
 set -euo pipefail
 
 tools=$(cd "$(dirname "$0")/.." && pwd)
-out=${1:?usage: $0 OUTDIR [emmc] [boot] [info] [config]}
+out=${1:?usage: $0 OUTDIR [emmc] [boot] [info] [config] [hwio]}
 shift
-steps=${*:-emmc boot info config}
+steps=${*:-emmc boot info config hwio}
 mkdir -p "$out"
 cd "$out"
 
@@ -102,7 +104,8 @@ dump_config() {
   echo 'cd / && /usr/bin/tar -cf - base/lib/dll/bkltHAL-classic.so base/lib/dll/bkltHAL-classicrow.so \
     base/usr/lib/graphics/msm8960/displayHAL-classic.so base/usr/lib/graphics/msm8960/displayHAL-classicrow.so \
     base/lib/libmtouch-synaptics.so.1 base/lib/dll/devnp-bcm4334.so base/lib/dll/devnp-bcm_dhd.so \
-    base/lib/dll/vib-8960.so base/bin/keypad-pm892x $(find base/lib/dll -name "sensor-*.so")' \
+    base/lib/dll/vib-8960.so base/bin/keypad-pm892x base/lib/libwlansdio.so \
+    $(find base/lib/dll -name "sensor-*.so")' \
     | root > board-bins.tar
   log "board-bins.tar: $(tar -tf board-bins.tar | grep -vc '/$') files"
 
@@ -117,6 +120,21 @@ dump_config() {
 
 }
 
+dump_hwio() {
+  # The keypad driver maps the bootloader page at physical 0x80281000 (asinfo "hwioconfig").
+  local pid va
+  pid=$(echo 'pidin -f an' | root | awk '/keypad-pm892x/ {print $1; exit}')
+  va=$(echo "pidin -p $pid mem" | root | sed -n 's/.*@\([0-9a-f]*\) (80281000).*/\1/p' | head -1)
+  if [ -z "$pid" ] || [ -z "$va" ]; then
+    log "hwioconfig: mapping not found (pid '$pid', address '$va')"
+    fail=1
+    return
+  fi
+  log "hwioconfig: keypad-pm892x pid $pid maps it at 0x$va"
+  echo "dd if=/proc/$pid/as bs=4096 skip=$((0x$va / 4096)) count=1 2>/dev/null" | root > hwioconfig.bin
+  log "hwioconfig.bin: $(stat -c %s hwioconfig.bin) bytes"
+}
+
 log "phase 0 dump into $out: $steps"
 echo "uname -a" | root > uname.txt
 fail=0
@@ -126,6 +144,7 @@ for step in $steps; do
     boot) dump_boot ;;
     info) dump_info ;;
     config) dump_config ;;
+    hwio) dump_hwio ;;
     *) log "unknown step $step"; exit 2 ;;
   esac
 done

@@ -17,9 +17,9 @@ Nothing on the phone changes, apart from script files copied to `/accounts/devus
       sensor buses and addresses
 - [x] I2C bus and address of every device BB10 declares for the board, from the board info
       library; Wi-Fi and touch GPIOs from the log
-- [ ] Remaining GPIOs (trackpad, sensors, NFC, Bluetooth): read the bootloader's
-      `hwioconfig` RAM page on the phone
-- [ ] Wi-Fi SDCC: copy and read `libwlansdio.so`
+- [x] Bootloader GPIO table (`hwioconfig`) copied and decoded; trackpad pins named
+- [ ] Names of the remaining GPIO IDs (sensors, NFC, Bluetooth, hall, backlight supply)
+- [ ] Wi-Fi SDCC: copy and read `libsdio-msm8960.so`
 - [x] RAM map from the system page ([hardware/ram-map.md](hardware/ram-map.md))
 - [x] How the root package starts at boot ([bb10-boot.md](bb10-boot.md)): system data
       packages mounted over `/base` by the activator

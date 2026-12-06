@@ -4,6 +4,10 @@ Read-only helpers for the BB10 files copied in phase 0. They only parse files on
 
 - `dynsyms.py FILE [NAME...]`: dynamic symbols of an ARM ELF without section headers (files
   from `/proc/boot`), so functions can be found for `objdump --start-address`.
+- `hwioconfig.py hwioconfig.bin [REV]`: the bootloader's GPIO table (ID -> pin) copied by
+  `dump.sh hwio`, with the IDs we could name.
+- `strxref.py FILE TEXT`: the code that builds the address of a string, to find the value a
+  driver loads next to an error message (for example the ID passed to `gpio_get_id()`).
 - `boardinfo_i2c.py libgetboardinfo.so.1 BOARD [REV]`: the I2C devices BB10 declares for a
   board (bus, 7-bit address, revision range). The Classic boards are `CLASSICROW`,
   `CLASSICNA`, `CLASSICATT`, `CLASSICVZW`, `CLASSICVZWNC`.

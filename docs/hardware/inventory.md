@@ -31,8 +31,8 @@ Labels follow [METHOD.md](../../METHOD.md): verified, inferred, unknown.
 | Backlight | LM3585 driver chip | I2C bus 9, address 0x31 | log, boardinfo | verified |
 | Touch | Synaptics (BB10 probes Atmel first) | I2C bus 11, address 0x67, 2492x2492 touch units for the 720x720 panel; reset GPIO 89, interrupt GPIO 67 | os, log | verified |
 | Keyboard | 6x8 matrix on the PMIC keypad controller | see [Keyboard](#keyboard) | os, args | verified |
-| Trackpad | optical navigation module ("onm"), read by the keypad driver | I2C bus 2, address 0x3B. GPIOs named ONM_MOTION_N, ONM_RESET_N, ONM_SHDN (numbers **unknown**). Its settings use the "squal" and "shutter" registers of optical finger navigation sensors (part **inferred**: Avago/PixArt OFN family) | os, boardinfo | verified |
-| Wi-Fi | Broadcom BCM4334, BB10 driver `bcm_dhd` | SDIO (chip ID 0x16234334); which SDCC is **unknown** (it is set in `libwlansdio.so`, not copied yet). Enable GPIO 79 (WLAN_EN), interrupt GPIO 42 (WLAN_INT_N). Firmware `firmware_bcm4334.bin`, calibration ini taken from the phone's NVRAM, SAR table per device | log, os | verified |
+| Trackpad | optical navigation module ("onm"), read by the keypad driver | I2C bus 2, address 0x3B. Motion interrupt GPIO 7, reset GPIO 18, shutdown GPIO 11. Its settings use the "squal" and "shutter" registers of optical finger navigation sensors (part **inferred**: Avago/PixArt OFN family) | os, boardinfo | verified |
+| Wi-Fi | Broadcom BCM4334, BB10 driver `bcm_dhd` | SDIO (chip ID 0x16234334); which SDCC is **unknown** (set in `libsdio-msm8960.so`, not copied yet). Enable GPIO 79 (WLAN_EN), interrupt GPIO 42 (WLAN_INT_N). Firmware `firmware_bcm4334.bin`, calibration ini taken from the phone's NVRAM, SAR table per device | log, os | verified |
 | Bluetooth | Broadcom BCM4334 | GSBI6 UART-DM at 0x16540000, IRQ 188; firmware `BCM_BCM4334_R044_Nevada.hcd` | args | verified |
 | Accelerometer | ST LIS3DSH | I2C bus 12, address 0x1D; interrupt GPIO **unknown** | os, log | verified |
 | Magnetometer | Aichi AMI306R | I2C bus 12, address 0x0E | os, log | verified |
@@ -70,20 +70,36 @@ they map to MSM8960 GSBI blocks is **inferred** to be one to one, not checked.
 "verified (declared)" means BB10 declares the device for this board; we have not seen it
 answer on the bus.
 
-## GPIOs known so far
+## GPIOs
 
-| GPIO | Use | Source |
-|---|---|---|
-| 42 | Wi-Fi interrupt (WLAN_INT_N) | log |
-| 67 | touch interrupt (TSCRN_INT_N) | log |
-| 79 | Wi-Fi enable (WLAN_EN) | log |
-| 89 | touch reset (TSCRN_RST_N) | log |
-| 98 | USB OTG supply enable | boot |
+BB10 drivers ask for a pin by a numeric ID with `gpio_get_id()`. The ID-to-pin table is not
+in any file: the bootloader leaves it in RAM (`hwioconfig`, 0x80281000), and `libhwio` maps
+it. `dump.sh hwio` copies that page through the keypad driver, which maps it
+(`/proc/PID/as`), and `tools/analysis/hwioconfig.py` decodes it. The page carries the
+ClassicROW HW ID; 35 IDs map to MSM pins on board rev 11. A second section has 13 records
+with values 0x1000xx, **inferred** to be PMIC pins.
 
-BB10 drivers ask for GPIOs by a numeric ID with `gpio_get_id()`. The ID-to-pin table is
-not in any file we have: `libhwio` maps it from a RAM page the bootloader fills
-(`hwioconfig` at 0x80281000, see [ram-map.md](ram-map.md)). Reading that page on the
-running phone would give every pin at once.
+Names come from the drivers: the ID they load right before the error message that names
+the pin (`tools/analysis/strxref.py`). Checked on the touch reset, whose ID 21 gives GPIO 89,
+the value BB10 logs.
+
+| GPIO | Name in BB10 | Use | Source | Label |
+|---|---|---|---|---|
+| 7 | ONM_MOTION_N | trackpad motion interrupt | hwioconfig + keypad driver | verified |
+| 11 | ONM_SHDN | trackpad shutdown | hwioconfig + keypad driver | verified |
+| 18 | ONM_RST_N | trackpad reset | hwioconfig + keypad driver | verified |
+| 42 | WLAN_INT_N | Wi-Fi interrupt | log, hwioconfig | verified |
+| 67 | TSCRN_INT_N | touch interrupt | log, hwioconfig | verified |
+| 79 | WLAN_EN | Wi-Fi enable | log, hwioconfig | verified |
+| 89 | TSCRN_RST_N | touch reset | log, hwioconfig + touch driver | verified |
+| 98 | | USB OTG supply enable | ldo config, hwioconfig (ID 429) | verified |
+
+Pins the board declares but whose user we have not named yet (ID -> GPIO): 11->106,
+13->72, 15->10, 20->22, 23->58, 48->76, 58->69, 92->43, 93->80, 94->15, 95->38, 162->53,
+192->97, 210->0, 215->78, 250->2, 252->55, 281->52, 394->68, 404->107, 417->24, 419->23,
+420->39, 433->19, 434->3, 435->91, 436->35. The hall sensor (`PROX_SW_N`) and the backlight
+supply (`LMU_VDD_PWR_EN`) are among them; their drivers load the ID in a way the script
+does not follow yet.
 
 The sensor axes are not remapped in BB10's config (x, y, z as read).
 
@@ -121,6 +137,6 @@ The file says it is written for board r085; the Classic reuses it.
 
 ## Still to find
 
-GPIO numbers of the trackpad, sensors, NFC and Bluetooth (from the `hwioconfig` page);
-Wi-Fi SDCC (from `libwlansdio.so`); part numbers of the trackpad, front camera, fuel gauge,
-"spark" and the audio codec.
+Names of the remaining GPIO IDs (sensors, NFC, Bluetooth, hall, backlight supply); the Wi-Fi
+SDCC, chosen in `libsdio-msm8960.so` (`libwlansdio.so` only wraps it); part numbers of the
+trackpad, front camera, fuel gauge, "spark" and the audio codec.
