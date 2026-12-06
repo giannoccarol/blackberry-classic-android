@@ -259,7 +259,10 @@ table, the root package files and the `deckard` installer package (read-only, ab
 - `clkdiag.py` (one clock bit, read back): writes work and MDP answers, but BB10's clock
   driver rewrites the register from its own copy, and our clean-up made it fail to turn on
   cc_mdp_clk (BB10 log, 16:58:01). BB10 then polled the panel status every 20 s; the panel
-  answered. Lesson: no display-clock writes while QNX runs. The test moves to the loader.
+  answered. Then the screen went black, switching on and off, and SSH and the USB network
+  dropped. Forced power-key reset at 17:01 (BB10's reset log: user forced, no watchdog);
+  clean boot, no display errors, root back. Lesson: no display-clock writes while QNX runs.
+  The test moves to the loader.
 
 ## Next
 

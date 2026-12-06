@@ -128,7 +128,10 @@ Two write tests, raw output in
   keeps its own copy of these registers. In the same second BB10 logged `Unable to turn ON
   clock: cc_mdp_clk` (qcore) and `MMPM_Request FAILED` (display): our clean-up cleared a
   bit BB10 had set meanwhile. After that BB10 started reading the panel's status over DSI
-  every 20 s or so; the panel answered normally.
+  every 20 s or so; the panel answered normally, but a few minutes later the screen was
+  black, switching on and off, and the USB link to the PC was gone. A forced power-key
+  reset (reset cause "user forced", no watchdog) brought the phone back clean: no display
+  error in the next boot, root back as usual.
 
 So the display path cannot be tested from BB10 by touching clocks: BB10's clock driver
 and ours fight. It can only be tried with QNX stopped on both cores, from the loader.
