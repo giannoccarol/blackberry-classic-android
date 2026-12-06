@@ -1,8 +1,9 @@
 # Display
 
 Phone: Classic SQC100-1, OS 10.3.3.3216. Date: 2026-12-06.
-Sources: `tools/phase1/fbprobe.sh`, read-only, raw output in
-[results/fbprobe-sqc100-1-10.3.3.3216.txt](../../results/fbprobe-sqc100-1-10.3.3.3216.txt);
+Sources: `tools/phase1/fbprobe.sh` and `tools/phase1/dsiprobe.py`, read-only, raw output in
+[results/fbprobe-sqc100-1-10.3.3.3216.txt](../../results/fbprobe-sqc100-1-10.3.3.3216.txt) and
+[results/dsiprobe-sqc100-1-10.3.3.3216.txt](../../results/dsiprobe-sqc100-1-10.3.3.3216.txt);
 BB10's hardware address table (`/proc/boot/libhwio_asic_8960.so`, `HWIOBaseMap`); BB10's
 system log. The meaning of each register comes from the MSM8960 kernel
 (`drivers/video/msm/mdp4*.c`, `mipi_dsi_host.c`, `arch/arm/mach-msm/clock-8960.c`,
@@ -65,17 +66,66 @@ moves on the screen.
 | MDP_GFS_CTL (+0x190) | 0x31f | 0x31f | MDP power switch stays on |
 
 DSI's register clocks (AHB_EN bits 9 and 18) are on only now and then, in both states.
-Not read yet: the DSI PLL and PHY, in either state.
+AHB_EN bits 2, 3 and 19 and MAXI_EN bit 24 are GPU clocks (gfx2d1, gfx3d, gfx2d0,
+gmem_axi): BB10 composes its picture on the GPU; the display does not need them.
+
+### All the clocks, 20 s sampled (dsiprobe)
+
+33 distinct MMSS_CC states in 66314 samples. BB10 switches each group on its own:
+
+| Group | Off | On | Registers |
+|---|---|---|---|
+| MDP registers | AHB_EN bit 10 = 0 | 1 | mdp_p_clk |
+| MDP core | MDP_CC 0x80ff0880 | 0x80ff08a5 | enable, root, M/N:D; MDP_NS 0x003ec002, MD1 0x1fa |
+| MDP vsync | MISC_CC 0 | 0x40 | mdp_vsync_clk |
+| MDP bus | MAXI_EN bit 23 = 0 | 1 | mdp_axi_clk |
+| DSI registers | AHB_EN bits 9, 18 = 0 | 1 | dsi1_m_p_clk, dsi1_s_p_clk |
+| DSI core | +0x04c 0 | 0x5 | NS +0x054 = 0x3 |
+| DSI pixel | +0x130 0x80ff0080 | 0x80ff00a5 | MD +0x134 = 0x1fc, NS +0x138 = 0xfd0003 |
+| DSI byte | +0x090 0x80ff0000 | 0x80ff0005 | NS +0x0b0 = 0x1 |
+| DSI escape | +0x0cc 0 | 0x5 | NS +0x11c = 0x1000 |
+
+The NS and MD registers (sources and dividers) are the same in every state; only the
+enable bits move. MDP's power switch stayed on in all samples.
+
+## DSI PLL and PHY
+
+The DSI PLL is **off** whenever the link clocks are off (`PLL_CTRL_0` = 0, `PLL_STATUS`
+bit 0 = 0) and on while they run (`PLL_CTRL_0` = 1, status ready). Its control registers
+1-19 read:
+
+| +0x | 204 | 208 | 20c | 210 | 214 | 218 | 21c | 220 | 224 | 228 | 22c | 230 | 234 | 238 | 23c | 240 | 244 | 248 | 24c |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| PLL on | d9 | 71 | da | 00 | 40 | 03 | 62 | 41 | 0f | 07 | 00 | 00 | 00 | 00 | 02 | 00 | 20 | 00 | 01 |
+| PLL off | 0e | 30 | c0 | 00 | 40 | 03 | 62 | 40 | 07 | 07 | 00 | 1a | 00 | 00 | 02 | 00 | 20 | 00 | 02 |
+
+The "on" row has the same layout as the PLL tables of the MSM8960 panel drivers in our
+kernel tree (feedback divider in +0x204..+0x20c, byte clock divider - 1 in +0x224, DSI
+clock divider - 1 in +0x228). Whether +0x230 and +0x24c read back what was written is
+**unknown**.
+
+Unchanged between the two states: `DSI_CLK_CTRL` 0x23f, `TRIG_CTRL` 0x4 (DMA trigger by
+software, no MDP trigger), PHY control (+0x470.. 0x47, 0, 0, 0x10), strength (0xff, 0,
+0x06), timing (+0x440..+0x46c: 85 1e 14 00 43 4c 18 21 22 03 04 a0), regulator
+(3, 0xa, 4, 0, 0x20), lane configs, calibration status 1. So the PHY stays configured;
+only the PLL and the clocks are switched.
+
+MDP, while drawing: interrupt enable 0x100, status 0x4800; tear check off (+0x20c = 0),
+so MDP does not wait for the panel's TE signal; +0x128 = 0x2d0 (720), +0x200 = 0x000500da,
++0x210 = 0x26, +0x21c = 0x2d1 (sync settings, unused while tear check is off).
 
 ## What it means for Linux
 
 - Handing over with the display untouched leaves BB10's last picture on the panel.
 - To show Linux's own framebuffer, the kernel (or the loader, just before the jump) has to:
-  1. turn on the MDP and DSI clocks above, and make sure the DSI PLL runs;
+  1. turn on the MDP and DSI clocks above, and start the DSI PLL if it is off (write
+     control 1-19, then 1 to control 0, wait for status bit 0);
   2. give MDP a buffer it can reach: BB10's SMMU page table is in RAM that Linux will reuse,
      so the plan is to put the MDP SMMU contexts in bypass (`SCTLR` bit 0 off) and write a
      physical address into RGB1's source register (+0x10);
   3. start a frame transfer each time the picture changes, or at a fixed rate: write 0 to
      MDP + 0x0004 (overlay 0 start), as the MSM8960 driver does for DSI command mode
      (`mdp_pipe_kickoff`, `MDP_OVERLAY0_TERM`).
-- simplefb then describes that buffer: `classicfb=<phys>,720x720,2944,a8r8g8b8`.
+- simplefb then describes that buffer: `classicfb=<phys>,720x720,2944,a8r8g8b8,mdp`; the
+  kernel's board file does steps 1-3 when `mdp` is given
+  ([phase1/kernel.md](../phase1/kernel.md)). Not tried on the phone yet.

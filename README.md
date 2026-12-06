@@ -62,8 +62,11 @@ Measured on a Classic SQC100-1 (board rev 11) with OS 10.3.3.3216.
 - Linux 3.4 for the Classic builds on the PC: LineageOS's kernel for Sony's MSM8960 phones,
   with a minimal Classic board file and simplefb to show the screen BB10 leaves on. Not run
   on the phone yet. [docs/phase1/kernel.md](docs/phase1/kernel.md)
-- Next: the display part of the board file (MDP clocks, SMMU bypass, frame kick), and the
-  loader's remaining parts (second core, watchdogs, memory placement, MMU-off trampoline).
+- The board file also drives the display: clocks and DSI PLL back on, MDP SMMU in bypass,
+  our buffer in BB10's layer, a frame sent every 50 ms. Builds; untested until the loader
+  runs.
+- Next: the loader's remaining parts (second core, watchdogs, memory placement, MMU-off
+  trampoline).
 
 ## Phases
 
@@ -90,7 +93,7 @@ included: [docs/journal/](docs/journal/).
 | `tools/analysis/` | read BB10 files on the PC: dynamic symbols of section-less ELFs, the per-board I2C table, the bootloader GPIO table, the GPIO IDs each driver asks for, string cross-references |
 | `tools/rcfs/rcfs.py` | read and build BB10 rcfs images |
 | `tools/hook/` | system data BAR builder, hook test material, generator and build script of the forwarding library proxy |
-| `tools/phase1/` | loader feasibility probes (privileges, CPU mode, interrupt handler in SVC mode), display register probe, kernel build script |
+| `tools/phase1/` | loader feasibility probes (privileges, CPU mode, interrupt handler in SVC mode), display probes run only while the screen is on (MDP layer and SMMU mapping, clocks, DSI PLL and PHY), kernel build script |
 
 Every tool that touches the phone says what it does in its first lines; probes are
 read-only unless their name or header says otherwise.

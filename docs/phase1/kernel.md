@@ -25,7 +25,7 @@ Python 2, so `CC` is passed directly.
 
 ## Classic board (branch `classic`, built 2026-12-06)
 
-Two commits on top of the LineageOS tree, local for now (published with the fork):
+Commits on top of the LineageOS tree, local for now (published with the fork):
 
 - `drivers/video/simplefb.c`: the upstream simple-framebuffer driver, as already backported
   to our MSM8974 Lumia tree, plus platform data (`include/linux/platform_data/simplefb.h`)
@@ -37,10 +37,11 @@ Two commits on top of the LineageOS tree, local for now (published with the fork
   command line has
 
   ```
-  classicfb=<phys>,<width>x<height>,<stride>,<format>[,<scanout reg>]
+  classicfb=<phys>,<width>x<height>,<stride>,<format>[,mdp]
   ```
 
-  No clocks, regulators, PMIC or eMMC. smem is at 0x80000000, as on the reference boards
+  The framebuffer is removed from Linux memory (`reserve` hook). No regulators, PMIC or
+  eMMC. smem is at 0x80000000, as on the reference boards
   ([hardware/ram-map.md](../hardware/ram-map.md)).
 - `arch/arm/configs/classic_defconfig`: blue_tsubasa with the Classic machine instead of
   Sony's, simplefb, framebuffer console with the 8x16 font, and MMC off (no eMMC driver until
@@ -51,12 +52,22 @@ Two commits on top of the LineageOS tree, local for now (published with the fork
 machine record, no warnings in the new files. Nothing has run on the phone yet.
 
 The `classicfb=` values come from the display registers, read by `tools/phase1/fbprobe.sh`
-([hardware/display.md](../hardware/display.md)): BB10 shows a 720x720 `a8r8g8b8` buffer
-with a 2944-byte stride. simplefb alone is not enough, though: the panel is in DSI command
-mode, so each new picture has to be sent with an MDP kick, and MDP reads through an SMMU.
-Next in the board file: MDP and DSI clocks on, MDP SMMU in bypass, our buffer in pipe RGB1,
-periodic kick. The `scanout_reg` option of simplefb does not apply here (the register holds
-an SMMU address).
+and `dsiprobe.py` ([hardware/display.md](../hardware/display.md)): BB10 shows a 720x720
+`a8r8g8b8` buffer with a 2944-byte stride. simplefb alone is not enough: the panel is in
+DSI command mode, so each new picture has to be sent by MDP, and MDP reads through an SMMU.
+A third commit adds that to the board file, for `classicfb=...,mdp` (late initcall):
+
+1. MDP, SMMU and DSI register clocks, MDP core, bus and vsync clocks on (set bits only);
+2. DSI PLL: if not ready, control 1-19 with the values read while BB10's PLL ran, then
+   control 0 = 1 and up to 10 ms for the ready bit;
+3. DSI pixel, core, byte and escape clocks on, in the MSM8960 driver's order;
+4. MDP SMMU contexts 0-1 of both SMMUs: translation off (bypass);
+5. pipe RGB1: size, our buffer, stride, BB10's format and unpack pattern;
+6. every 50 ms: if overlay 0 finished (or after 10 tries), clear and send it again.
+
+It refuses to touch the display if the format is not `a8r8g8b8` or MDP's power switch is
+off. It builds; it has not run on the phone (the loader is not ready). The `scanout_reg`
+field of the simplefb platform data stays in the driver but the board no longer uses it.
 
 ## Rejected: our MSM8974 Lumia tree
 

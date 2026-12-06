@@ -244,10 +244,18 @@ table, the root package files and the `deckard` installer package (read-only, ab
   [hardware/display.md](../hardware/display.md).
 - The screen timeout was set to 5 minutes on the phone for these reads.
 
+## DSI PLL and the board file display
+
+- `dsiprobe.py`: 20 s of clock sampling, 33 distinct states. BB10 switches MDP registers,
+  MDP core, DSI link and DSI PLL each on its own; the PHY settings stay. The DSI PLL is off
+  whenever the link clocks are off, so Linux has to be able to start it.
+- Board file, third commit: clocks and PLL back on with BB10's values, MDP SMMU bypass,
+  pipe RGB1 on our buffer, overlay 0 sent every 50 ms. Builds, untested.
+
 ## Next
 
-- Board file display: MDP and DSI clocks, MDP SMMU bypass, buffer in RGB1, frame kick.
-  Before that, read the DSI PLL and PHY registers, still and moving.
+- Try the display part before the loader exists? Only with writes to MDP from BB10 (asked
+  first), since it changes what BB10 shows.
 - Loader: second core, watchdogs, memory placement, MMU-off trampoline.
 - Hook action: wait for root, start the loader, escape key.
 - Last 8 pin IDs: follow the sensor config structure, or read the pins' state on the phone.

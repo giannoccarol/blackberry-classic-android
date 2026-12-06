@@ -52,7 +52,7 @@ eMMC driver disabled in the kernel.
 - [ ] Kernel 3.4 for MSM8960 with a Classic board file; simplefb on the screen BB10 left on
       (base: LineageOS android_kernel_sony_msm8x60 lineage-18.1; board file, simplefb with
       platform data and `classic_defconfig` build; display read: DSI command mode, so the
-      board file also needs MDP clocks, SMMU bypass and a frame kick;
+      board file drives MDP (clocks, DSI PLL, SMMU bypass, frame every 50 ms), untested;
       [phase1/kernel.md](phase1/kernel.md), [hardware/display.md](hardware/display.md))
 - [ ] USB gadget: serial console or adb shell from the initramfs
 
