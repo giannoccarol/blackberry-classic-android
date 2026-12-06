@@ -11,10 +11,14 @@ Nothing on the phone changes, apart from script files copied to `/accounts/devus
 - [x] Backup of every eMMC region before user0 and of both boot areas, checked with cksum
       on the phone and on the PC (`tools/phase0/dump.sh`)
 - [x] Copy of `/proc/boot`, process arguments, system page, `/dev`, system log
-- [ ] Board facts from the BB10 configs: GPIOs, regulators, I2C buses and addresses for
-      display, backlight, keyboard, trackpad, touch, PMIC, charger, LEDs, sensors, Wi-Fi/BT
-- [ ] RAM map from the system page: where QNX lives, what is free for a kernel
-- [ ] How the root package starts at boot: where an early hook can go
+- [x] Hardware inventory from the boot configs, driver arguments and system log
+      ([hardware/inventory.md](hardware/inventory.md))
+- [ ] Missing board facts: trackpad, keyboard matrix, I2C buses of backlight and sensors,
+      Wi-Fi SDCC, audio codec. They are in configs inside the encrypted OS image, so they have
+      to be read from the running phone
+- [x] RAM map from the system page ([hardware/ram-map.md](hardware/ram-map.md))
+- [ ] How the root package starts at boot: where an early hook can go (needs the running
+      phone: the OS image is encrypted on the eMMC)
 
 **Exit test:** backups verified, and `docs/hardware/` has a page per subsystem needed by
 phase 1 (display, keyboard, USB, PMIC, RAM map).
@@ -63,7 +67,7 @@ Base: an existing 32-bit Krait LineageOS 18.1 tree, `hardware/qcom-caf/msm8960` 
 
 ## Phase 5: peripherals
 
-In this order: Wi-Fi (WCN3660), audio, battery and charging (PM8921), sensors, Bluetooth,
+In this order: Wi-Fi (Broadcom BCM4334), audio, battery and charging (PM8921), sensors, Bluetooth,
 GPS, camera, modem. The modem runs RIM firmware and may not be usable.
 
 **Exit test:** each item has a pass/fail line in the journal with the test used.

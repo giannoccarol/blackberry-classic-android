@@ -56,8 +56,26 @@ Result:
   (`asinfo`, `hwinfo`, `intrinfo`, ...). `asinfo` already lists the reserved RAM areas
   (smem, q6_fw, lpass, tz, efs): input for the RAM map.
 
+## Phase 0 analysis on the PC
+
+- `/proc/boot` is the early boot image only: boot scripts, PMIC, regulator, LED, thermal and
+  power configs. The display, keyboard, touch, sensor, audio and Wi-Fi configs live in the
+  OS file system (`/base`, `/etc`).
+- That file system cannot be read from the os0 copy. os0 starts with a plain QNX6 superblock
+  (1 KiB blocks, 500 MiB), but no directory block is in plain text and none of the known
+  config strings appear: the files are encrypted on the eMMC. A QNX6 reader written for this
+  was dropped, since it could not be tested on a readable image.
+- The system log and the driver command lines gave most of the parts and some wiring:
+  [hardware/inventory.md](../hardware/inventory.md). Wi-Fi and Bluetooth are a Broadcom
+  BCM4334, not the Qualcomm WCN3660 assumed in the first plan.
+- The system page gave the RAM map: [hardware/ram-map.md](../hardware/ram-map.md). The modem
+  sits at 0x88400000, unlike Android MSM8960 phones, and a 31.8 MiB area at 0x86433000 is not
+  named.
+- The panel is powered by the bootloader and BB10 skips its init ("SPLASH screen is active"),
+  which fits the plan of reusing the screen as BB10 leaves it.
+
 ## Next
 
-- Board facts from the `/proc/boot` configs (display, keyboard, trackpad, PMIC, regulators).
-- RAM map from the system page.
+- Read from the running phone, read-only: keyboard, touch and sensor configs, Wi-Fi driver
+  setup, display and backlight HAL parameters, and how the root package is started at boot.
 - Check that crypto domain 0 files on user0 are plain sectors on uda0.

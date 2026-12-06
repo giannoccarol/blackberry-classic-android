@@ -32,6 +32,10 @@ Measured on a Classic SQC100-1 with OS 10.3.3.3216:
   user area has no permanent or power-on protection: nvram0, cal_work0, os0, os1, radio0 and
   user0 are all writable, so a Linux kernel that can write the eMMC must be fenced in.
   Details: [docs/hardware/emmc.md](docs/hardware/emmc.md).
+- RAM layout and modem carve-outs: [docs/hardware/ram-map.md](docs/hardware/ram-map.md).
+- Parts found so far (Synaptics touch, Broadcom BCM4334 Wi-Fi/BT, LIS3DSH, MPU3050, AMI306R,
+  BH1761, OV8835, ANX7808, 720x720 Innolux DSI panel):
+  [docs/hardware/inventory.md](docs/hardware/inventory.md).
 - A root shell from the PC works over the Development Mode USB link, with a workaround for
   BB10 pathtrust: [docs/bb10-access.md](docs/bb10-access.md).
 
