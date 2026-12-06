@@ -204,6 +204,13 @@ run got there, a reset some 55 s later (the watchdog) means it stopped before. N
 (kernel board file), `classic_reset=user` (`/init`). The loader also kicks the watchdog
 right before the jump, and the board file kicks it at map_io and every 10 s.
 
+Second real start, `--reset-at 0x109` (just before the jump): frozen picture, then a
+watchdog reset again, about 57 s after the start instead of 47 s the first time. The
+loader kicks the watchdog at step 0x107, so the run probably got there (core 1 parked,
+caches cleaned, MMU off); then either it stopped between 0x107 and 0x109 (copies and their
+sums, final invalidate) or PS_HOLD low does not reset the phone from there. The reset on
+purpose now also sets the apps watchdog to bite at once, after PS_HOLD.
+
 ## Still to solve
 
 - An initramfs with a shell and the USB gadget.

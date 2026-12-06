@@ -192,7 +192,7 @@ class Param(unittest.TestCase):
     def test_reset_at(self):
         b = plan.param_block(0x84500000, 0x71300000, 0x40001000, [], [], [], reset_at=0x109)
         u = lambda name: struct.unpack_from("<I", b, plan.P[name])[0]
-        self.assertEqual((u("RESET_AT"), u("PSHOLD")), (0x109, plan.PSHOLD_PA))
+        self.assertEqual((u("RESET_AT"), u("PSHOLD"), u("WDT0")), (0x109, plan.PSHOLD_PA, plan.WDT0_PA))
         b = plan.param_block(0x84500000, 0x71300000, 0x40001000, [], [], [])
         self.assertEqual(struct.unpack_from("<I", b, plan.P["RESET_AT"])[0], 0)
         self.assertRaises(plan.PlanError, plan.param_block, 0x84500000, 0x71300000, 0x40001000,

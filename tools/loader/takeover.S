@@ -29,8 +29,9 @@
 @ P_CRUMB_PA when set, a fixed address that can be read back from BB10 after a reset.
 @ A watchdog reset turns into a hard one on the next boot (BB10's reset_cause), which
 @ wipes RAM; so the run can also reset the phone on purpose when progress reaches
-@ P_RESET_AT, through PS_HOLD as the kernel's msm_restart does: a reset right away means
-@ that step was reached.
+@ P_RESET_AT: PS_HOLD low as the kernel's msm_restart does, and in case that does not
+@ reset (it did not in the second real start), the apps watchdog set to bite at once. A
+@ reset right away means that step was reached.
 @
 @ The set/way loop follows the cache maintenance example in the ARM Architecture
 @ Reference Manual (ARMv7-A/R, "Performing cache maintenance operations").
@@ -71,7 +72,8 @@
 	.equ P_WRITE,      0x11c	@ 8 x (pa, value)
 	.equ P_RESET_AT,   0x15c	@ progress value at which to reset the phone (0: never)
 	.equ P_PSHOLD,     0x160	@ PS_HOLD control register: writing 0 resets the phone
-	.equ P_END,        0x164
+	.equ P_WDT0,       0x164	@ apps watchdog (core 0): RST +0, EN +8, BARK +0x14, BITE +0x24
+	.equ P_END,        0x168
 
 	.equ MAGIC,        0x444c4c43	@ "CLLD"
 
@@ -290,11 +292,22 @@ cpu0_phys:
 	ldr	r3, [r4, #P_ENTRY]
 	bx	r3
 
-@ drop PS_HOLD: the PMIC resets the phone at once
+@ drop PS_HOLD, then make the apps watchdog bite within a millisecond
 reset_now:
 	ldr	r1, [r4, #P_PSHOLD]
 	mov	r0, #0
 	str	r0, [r1]
+	dsb
+	ldr	r1, [r4, #P_WDT0]
+	cmp	r1, #0
+	beq	halt
+	mov	r0, #3
+	str	r0, [r1, #0x24]		@ BITE_TIME: 3 ticks of 32 kHz
+	mov	r0, #2
+	str	r0, [r1, #0x14]		@ BARK_TIME
+	mov	r0, #1
+	str	r0, [r1]		@ RST: count from 0
+	str	r0, [r1, #8]		@ EN
 	dsb
 halt:
 	wfe

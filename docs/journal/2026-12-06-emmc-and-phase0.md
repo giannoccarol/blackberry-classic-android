@@ -299,6 +299,13 @@ table, the root package files and the `deckard` installer package (read-only, ab
 - After the restart: Development Mode off, first SSH refused until `blackberry-connect` was
   started again (now written in the workspace AGENTS.md).
 
+## Second real start (reset at 0x109)
+
+- Frozen picture, watchdog reset about 57 s after the start (47 s the first time, without
+  the loader's watchdog kick at 0x107): probably reached 0x107. No reset at 0x109: stopped
+  in the copies or the final invalidate, or PS_HOLD does not reset from there. The reset on
+  purpose now adds the watchdog set to bite at once.
+
 ## Next
 
 - USB in the kernel (dummy clocks plus the real USB clocks, dummy regulators, cable state

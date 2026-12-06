@@ -17,9 +17,15 @@ mount -t tmpfs tmpfs /tmp
 
 devmem 0xbfe00000 32 0x200 2>/dev/null
 
-# classic_reset=user: reset the phone now (PS_HOLD low), to show that user space ran
+# classic_reset=user: reset the phone now, to show that user space ran
 case " $(cat /proc/cmdline) " in
-*" classic_reset=user "*) devmem 0x00800820 32 0 ;;
+*" classic_reset=user "*)
+	devmem 0x00800820 32 0          # PS_HOLD low
+	devmem 0x0208a05c 32 3          # and the apps watchdog: bite at once
+	devmem 0x0208a04c 32 2
+	devmem 0x0208a038 32 1
+	devmem 0x0208a040 32 1
+	;;
 esac
 
 say() {
