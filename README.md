@@ -1,5 +1,12 @@
 # Android on the BlackBerry Classic (Q20)
 
+> **This work continues in [giannoccarol/bb2droid](https://github.com/giannoccarol/bb2droid)**,
+> a fork of [meowingwhitey/bb2droid](https://github.com/meowingwhitey/bb2droid). bb2droid already
+> hands the phone over from BB10 to Linux and boots Android from a microSD card; the fork adds the
+> installation on the internal eMMC, a desktop installer for Linux and Windows, and Android 11.
+> The research notes of this repository were imported there under `docs/research/`. This
+> repository stays as the record of the earlier attempt and is no longer developed.
+
 Goal: LineageOS 18.1 (Android 11) on the BlackBerry Classic SQC100, installed on the
 **internal eMMC** (no microSD), started automatically every time the phone is switched on.
 
